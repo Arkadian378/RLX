@@ -72,12 +72,12 @@
         </div>
         <label><input type="checkbox" id="show-policy" checked> policy</label>
         <label><input type="checkbox" id="show-traj" checked> last episode</label>
-        <span id="status" class="muted"></span>
+        <span id="status" class="muted" role="status"></span>
       </div>
-      <div class="canvas-wrap"><canvas id="grid"></canvas></div>
+      <div class="canvas-wrap"><canvas id="grid" role="img" aria-label="Grid world: values, policy and agent"></canvas></div>
       <div class="legend" id="legend"></div>
       <h2 id="chart-title">Return per episode</h2>
-      <div class="canvas-wrap"><canvas id="chart"></canvas></div>
+      <div class="canvas-wrap"><canvas id="chart" role="img" aria-label="Learning curve"></canvas></div>
     </section>
   </main>
 

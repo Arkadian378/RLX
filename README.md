@@ -14,7 +14,7 @@ RLX has two goals:
 ## Quick start
 
 ```bash
-python -m venv .venv && source .venv/bin/activate
+python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
 pytest
 python -m rlx.dashboard            # open http://127.0.0.1:8000
@@ -33,6 +33,22 @@ train(env, agent, callbacks=[History()])
 print(evaluate(env, agent, n_episodes=1))   # -13.0, the optimal path along the cliff
 ```
 
+## The dashboard
+
+Colours show the values: **violet to cyan** from the worst to the best, with **magenta** for negative values when a grid has both signs. Values fade from one sweep to the next, and *Watch greedy* slides the agent along its policy. Yellow is the agent and the goal, magenta rings are holes, hatched cells are the cliff. The animations switch off if your system asks for reduced motion.
+
+## Videos
+
+The same look, as 1280×720 MP4s of real runs. They need [ffmpeg](https://ffmpeg.org/download.html) on the `PATH` and Pillow, which comes with the `viz` extra (already part of `dev`):
+
+```bash
+pip install -e ".[viz]"
+python -m rlx.viz maze --out maze.mp4      # value iteration fills a maze, then the agent crosses it twice
+python -m rlx.viz compare --out lake.mp4   # FrozenLake 8x8: 100 random agents vs 100 following the learned policy
+```
+
+The maze converges in 46 sweeps. On the lake the learned policy brings 88 agents out of 100 to the goal and none into a hole (the other 12 run out of their 200 steps); moving at random, all 100 fall in.
+
 ## What's inside
 
 | Area | Contents |
@@ -42,6 +58,7 @@ print(evaluate(env, agent, n_episodes=1))   # -13.0, the optimal path along the 
 | `rlx/algorithms` | registry + one module per family (bandits, DP, MC, TD, n-step, planning) |
 | `rlx/training` | `train` loop for online and planning agents, callbacks (`History`, `PrintLogger`, `EarlyStopping`, ...) |
 | `rlx/dashboard` | FastAPI + WebSocket server, dependency-free canvas front-end |
+| `rlx/viz` | neon videos of real runs, drawn with Pillow and encoded with ffmpeg |
 
 ## Roadmap
 

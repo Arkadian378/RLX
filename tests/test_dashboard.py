@@ -1,3 +1,5 @@
+import re
+
 from fastapi.testclient import TestClient
 
 from rlx.dashboard.server import app
@@ -19,6 +21,30 @@ def test_index_and_catalog():
     assert {e["id"] for e in cat["envs"]} >= {"gridworld", "frozenlake4", "cliffwalking"}
     vi = next(a for a in cat["algorithms"] if a["id"] == "value_iteration")
     assert vi["implemented"] and vi["kind"] == "planning"
+
+
+def test_every_script_and_stylesheet_is_served():
+    for path in re.findall(r'(?:src|href)="(/static/[^"]+)"', client.get("/").text):
+        assert client.get(path).status_code == 200, path
+
+
+def test_two_connections_are_independent():
+    # Comparing side by side: each pane has its own socket, hence its own agent.
+    start = {"type": "start", "env": {"id": "gridworld"}, "episodes": 5, "seed": 0}
+    with client.websocket_connect("/ws") as left, client.websocket_connect("/ws") as right:
+        left.send_json({**start, "algo": "random"})
+        right.send_json({**start, "algo": "value_iteration"})
+        assert receive_until(left, "done")["episodes"] == 5
+        assert receive_until(right, "done")["iterations"] > 0
+
+        # A crowd is many rollouts in a row.
+        for ws in (left, right):
+            for _ in range(20):
+                ws.send_json({"type": "rollout"})
+        random = [receive_until(left, "rollout") for _ in range(20)]
+        learned = [receive_until(right, "rollout") for _ in range(20)]
+    assert all(r["ret"] == 3 for r in learned)  # the shortest path, every time
+    assert sum(r["ret"] for r in random) < 0
 
 
 def test_value_iteration_streams_until_done():

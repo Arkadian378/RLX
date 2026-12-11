@@ -61,6 +61,7 @@ input[type=range] { width: 100%; }
 input[type=range], input[type=checkbox] { accent-color: rgb(var(--cyan)); }
 input:disabled { opacity: 0.45; }
 label { display: block; font-size: 12.5px; color: rgb(var(--muted)); }
+label.check { display: flex; gap: 6px; align-items: center; margin: 12px 0 6px; color: rgb(var(--text)); }
 label b { color: rgb(var(--cyan)); font-weight: 400; }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
 .grid2 + label { margin-top: 8px; }
@@ -103,17 +104,28 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 
 .canvas-wrap { width: 100%; }
 canvas { display: block; width: 100%; }
-#grid { max-width: 900px; margin: 0 auto; touch-action: none; }
-#chart { height: 220px; }
+.grid { max-width: 900px; margin: 0 auto; touch-action: none; }
+.canvas-wrap canvas:not(.grid) { height: 220px; }
+
+/* One pane, or two side by side. */
+.panes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.caption { display: none; margin: 10px 0 0; text-align: center; font-size: 15px; letter-spacing: 0.04em; text-transform: uppercase; }
+.panes.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.panes.two .caption { display: block; text-shadow: 0 0 14px currentColor; }
+.panes.two .legend, .panes.two h2 { min-height: 3.1em; } /* keeps the two charts level */
 .legend {
   display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 10px;
   min-height: 1.5em; margin: 8px 0 16px; font-size: 12px; color: rgb(var(--muted));
 }
 .legend .scale { width: 120px; height: 8px; border-radius: 4px; }
+.legend .score { font-size: 14px; font-weight: 700; padding: 0 8px; }
+.legend .gold { color: rgb(var(--yellow)); }
+.legend .bad { color: rgb(var(--magenta)); }
 .legend b { color: rgb(var(--text)); font-weight: 400; }
 
 @media (max-width: 860px) {
   main { grid-template-columns: minmax(0, 1fr); padding: 12px; }
+  .panes.two { grid-template-columns: minmax(0, 1fr); }
   header { padding: 10px 12px; }
 }
 @media (max-width: 480px) {

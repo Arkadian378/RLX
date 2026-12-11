@@ -43,6 +43,12 @@
         <select id="algo"></select>
         <p id="algo-desc" class="muted"></p>
         <div id="params" class="grid2"></div>
+        <label class="check"><input type="checkbox" id="compare" autocomplete="off"> compare side by side with</label>
+        <div id="rival" hidden>
+          <select id="algo2" aria-label="Algorithm to compare with"></select>
+          <p id="algo2-desc" class="muted"></p>
+          <div id="params2" class="grid2"></div>
+        </div>
       </section>
 
       <section>
@@ -58,6 +64,7 @@
           <button id="train" class="primary">Train</button>
           <button id="stop">Stop</button>
           <button id="watch">Watch greedy</button>
+          <button id="crowd">Send 100 agents</button>
           <button id="play">Play yourself</button>
         </div>
       </section>
@@ -72,15 +79,29 @@
         </div>
         <label><input type="checkbox" id="show-policy" checked> policy</label>
         <label><input type="checkbox" id="show-traj" checked> last episode</label>
-        <span id="status" class="muted" role="status"></span>
+        <span id="status2" class="muted" hidden></span>
+        <span id="status" class="muted"></span>
       </div>
-      <div class="canvas-wrap"><canvas id="grid" role="img" aria-label="Grid world: values, policy and agent"></canvas></div>
-      <div class="legend" id="legend"></div>
-      <h2 id="chart-title">Return per episode</h2>
-      <div class="canvas-wrap"><canvas id="chart" role="img" aria-label="Learning curve"></canvas></div>
+      <div class="panes" id="panes">
+        <div id="pane2" hidden>
+          <h3 class="caption" id="caption2"></h3>
+          <div class="canvas-wrap"><canvas id="grid2" class="grid" role="img" aria-label="Grid world of the compared algorithm"></canvas></div>
+          <div class="legend" id="legend2"></div>
+          <h2 id="chart-title2">Return per episode</h2>
+          <div class="canvas-wrap"><canvas id="chart2" role="img" aria-label="Learning curve of the compared algorithm"></canvas></div>
+        </div>
+        <div id="pane">
+          <h3 class="caption" id="caption"></h3>
+          <div class="canvas-wrap"><canvas id="grid" class="grid" role="img" aria-label="Grid world: values, policy and agent"></canvas></div>
+          <div class="legend" id="legend"></div>
+          <h2 id="chart-title">Return per episode</h2>
+          <div class="canvas-wrap"><canvas id="chart" role="img" aria-label="Learning curve"></canvas></div>
+        </div>
+      </div>
     </section>
   </main>
 
+  <script src="/static/pane.js"></script>
   <script src="/static/app.js"></script>
 </body>
 </html>

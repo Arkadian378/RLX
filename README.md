@@ -37,6 +37,10 @@ print(evaluate(env, agent, n_episodes=1))   # -13.0, the optimal path along the 
 
 Colours show the values: **violet to cyan** from the worst to the best, with **magenta** for negative values when a grid has both signs. Values fade from one sweep to the next, and *Watch greedy* slides the agent along its policy. Yellow is the agent and the goal, magenta rings are holes, hatched cells are the cliff. The animations switch off if your system asks for reduced motion.
 
+Tick **compare side by side with** to put two algorithms on the same grid, or the same one with different parameters. *Train* and *Watch greedy* then run both, the two learning curves share their vertical scale, and *Send 100 agents* releases a crowd on each side and counts who reaches the goal and who falls in.
+
+![Random moves against the policy learned by Value Iteration on FrozenLake 8x8](docs/compare.png)
+
 ## Videos
 
 The same look, as 1280×720 MP4s of real runs. They need [ffmpeg](https://ffmpeg.org/download.html) on the `PATH` and Pillow, which comes with the `viz` extra (already part of `dev`):

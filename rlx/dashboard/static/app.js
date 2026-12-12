@@ -38,8 +38,7 @@ async function init() {
   $("env").onchange = onEnvChange;
   $("algo").onchange = () => onAlgoChange(pane);
   $("algo2").onchange = () => onAlgoChange(rival);
-  $("params").oninput = () => syncCaption(pane);
-  $("params2").oninput = () => syncCaption(rival);
+  $("params").oninput = $("params2").oninput = () => { syncCaption(pane); syncCaption(rival); };
   $("compare").onchange = onCompareChange;
   $("ed-rows").onchange = $("ed-cols").onchange = resizeCustom;
   $("speed").oninput = () => {
@@ -146,11 +145,18 @@ function syncEpisodes() {
   $("episodes").disabled = visiblePanes().every((p) => chosen(p).kind === "planning");
 }
 
-/** Names the pane after its algorithm. A trained pane keeps the name of what it shows. */
+/**
+ * Names the pane after its algorithm. A trained pane keeps the name of what it shows.
+ * Only the parameters worth reading are listed: those changed from their default,
+ * and, when both panes run the same algorithm, those in which the two differ.
+ */
 function syncCaption(p, force = false) {
   if (p.V && !force) return;
-  const a = chosen(p);
-  const params = Object.entries(chosenParams(p)).map(([k, v]) => `${k} ${v}`);
+  const a = chosen(p), other = p === pane ? rival : pane;
+  const twin = comparing() && chosen(other).id === a.id ? chosenParams(other) : {};
+  const params = Object.entries(chosenParams(p))
+    .filter(([k, v]) => v !== a.params[k] || (k in twin && v !== twin[k]))
+    .map(([k, v]) => `${k} ${v}`);
   p.setCaption([a.name, ...params].join(" · "), a.id === "random" ? C.magenta : C.cyan);
 }
 

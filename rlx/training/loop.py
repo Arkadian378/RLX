@@ -84,7 +84,8 @@ def train(
     Args:
         n_episodes: episodes of interaction (online agents).
         max_iterations, tol: planning budget and convergence threshold.
-        eval_episodes: planning agents only, greedy rollouts after every step.
+        eval_episodes: planning agents only, greedy rollouts after every step
+            that changed the policy (otherwise the last result is repeated).
         seed: seeds the first reset; later episodes continue the env's RNG stream.
     """
     run = Run(env, agent)
@@ -122,9 +123,14 @@ def _plan(
     assert isinstance(agent, PlanningAgent)
     if seed is not None:
         run.env.reset(seed=seed)
+    eval_ret, evaluated_pi = None, None
     for it in range(max_iterations):
         delta = agent.plan_step()
-        eval_ret = evaluate(run.env, agent, eval_episodes) if eval_episodes > 0 else None
+        # Rolling out a policy that has not changed would only re-draw the same
+        # estimate with new noise (and Policy Evaluation never changes its policy).
+        if eval_episodes > 0 and not np.array_equal(agent.policy(), evaluated_pi):
+            evaluated_pi = agent.policy().copy()
+            eval_ret = evaluate(run.env, agent, eval_episodes)
         run.iterations_done = it + 1
         cbs.on_iteration_end(run, IterationLog(it, delta, eval_ret))
         if delta < tol or run.stop_requested:

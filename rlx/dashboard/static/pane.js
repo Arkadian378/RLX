@@ -175,6 +175,7 @@ class Pane {
     this.color = C.cyan;  // of the caption and of the crowd
     this.algo = "";
     this.kind = "online";
+    this.unit = "episode";  // what one point of the chart is: episode, sweep, iteration
     this.hud = ["", ""];  // [what is happening, count], drawn above the grid
     this.steps = 0;       // taken in play mode
     this.asked = [];      // what each rollout still to come is for: "watch", or the batch it joins
@@ -222,11 +223,11 @@ class Pane {
         setLayout(m.layout);
         this.clear();
         Object.assign(this, { V: m.V, Q: m.Q, policy: m.policy, kind: m.kind, algo: m.algo,
-          mode: "training", stale: false });
+          unit: m.unit, mode: "training", stale: false });
         this.chartTitleEl.textContent = m.kind === "planning"
-          ? "Greedy-policy return per sweep (mean of 10 rollouts)" : "Return per episode";
+          ? `Greedy-policy return per ${m.unit} (mean of 10 rollouts)` : "Return per episode";
         this.setStatus(`${m.algo}: training…`);
-        this.setHud(m.algo, m.kind === "planning" ? "sweep 0" : "episode 0");
+        this.setHud(m.algo, `${m.unit} 0`);
         this.retint();
         break;
       case "episodes":
@@ -240,19 +241,19 @@ class Pane {
       case "iteration":
         this.returns.push(m.eval_return ?? 0);
         Object.assign(this, { V: m.V, Q: m.Q, policy: m.policy, delta: m.delta });
-        this.setStatus(`sweep ${m.iteration + 1} · max |ΔV| = ${m.delta.toExponential(2)}`);
-        if (training) this.setHud(this.algo, `sweep ${m.iteration + 1}`);
+        this.setStatus(`${this.unit} ${m.iteration + 1} · max |ΔV| = ${m.delta.toExponential(2)}`);
+        if (training) this.setHud(this.algo, `${this.unit} ${m.iteration + 1}`);
         this.retint(true);
         break;
       case "done":
-        this.setStatus(`${m.stopped ? "stopped" : "done"} after ${m.iterations || m.episodes} `
-          + `${m.iterations ? "sweeps" : "episodes"}. Try "Watch greedy".`);
+        this.setStatus(`${m.stopped ? "stopped" : "done"} after `
+          + `${m.iterations ? plural(m.iterations, this.unit) : plural(m.episodes, "episode")}. Try "Watch greedy".`);
         if (training) {
           this.mode = "idle";
           this.setHud(m.stopped ? "stopped"
             : this.kind !== "planning" ? "training done"
-            : this.delta < CONVERGED ? "policy found" : "sweep limit",
-            m.iterations ? plural(m.iterations, "sweep") : plural(m.episodes, "episode"));
+            : this.delta < CONVERGED ? "policy found" : `${this.unit} limit`,
+            m.iterations ? plural(m.iterations, this.unit) : plural(m.episodes, "episode"));
         }
         break;
       case "rollout":
@@ -750,7 +751,7 @@ class Pane {
       ctx.fillText(fmt(v), pad.l - 8, Y(v) + 4);
     }
     ctx.textAlign = "center";
-    ctx.fillText(plural(data.length, this.kind === "planning" ? "sweep" : "episode"), (w + pad.l) / 2, h - 6);
+    ctx.fillText(plural(data.length, this.unit), (w + pad.l) / 2, h - 6);
   }
 }
 

@@ -45,13 +45,15 @@ class Agent(ABC):
 
     * ``name``: human readable name.
     * ``kind``: ``"online"`` (learns from experience) or ``"planning"`` (uses P).
-    * ``implemented``: ``False`` for stubs waiting to be written.
+    * ``unit``: what one step of training is called (episode, sweep, ...).
+    * ``implemented``: ``False`` for a stub that is not written yet.
     * ``default_params``: hyperparameters with their defaults; the dashboard
       builds its form from this dict.
     """
 
     name: ClassVar[str] = "agent"
     kind: ClassVar[str] = "online"
+    unit: ClassVar[str] = "episode"
     implemented: ClassVar[bool] = True
     reference: ClassVar[str] = ""
     default_params: ClassVar[dict[str, Any]] = {}
@@ -137,11 +139,13 @@ class TabularAgent(Agent):
         return self.Q
 
     def policy(self) -> np.ndarray:
-        """Epsilon-greedy probabilities with respect to Q."""
-        pi = np.full((self.n_states, self.n_actions), self.epsilon / self.n_actions)
-        best = self.Q.argmax(axis=1)
-        pi[np.arange(self.n_states), best] += 1.0 - self.epsilon
-        return pi
+        """Epsilon-greedy probabilities with respect to Q.
+
+        Ties share the greedy probability, exactly as ``greedy_action`` breaks them.
+        """
+        best = np.equal(self.Q, self.Q.max(axis=1, keepdims=True))
+        greedy = best / best.sum(axis=1, keepdims=True)
+        return self.epsilon / self.n_actions + (1.0 - self.epsilon) * greedy
 
 
 class PlanningAgent(Agent):
@@ -152,6 +156,7 @@ class PlanningAgent(Agent):
     """
 
     kind: ClassVar[str] = "planning"
+    unit: ClassVar[str] = "sweep"
 
     def __init__(self, env: DiscreteEnv, gamma: float = 0.99, seed: int | None = None) -> None:
         super().__init__(env.n_states, env.n_actions, seed)

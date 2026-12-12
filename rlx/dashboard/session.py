@@ -175,6 +175,7 @@ class Session:
                 "type": "started",
                 "layout": self.env.layout,
                 "kind": self.agent.kind,
+                "unit": self.agent.unit,
                 "algo": self.agent.name,
                 **snapshot(self.agent),
             }

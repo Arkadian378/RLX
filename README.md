@@ -68,17 +68,17 @@ The maze converges in 46 sweeps. On the lake the learned policy brings 88 agents
 
 Tabular methods follow Sutton & Barto, *Reinforcement Learning: An Introduction* (2nd ed.).
 
+- [x] k-armed bandits: ε-greedy, UCB, gradient bandit (ch. 2)
+- [x] Policy Evaluation, Policy Iteration (4.1, 4.3)
 - [x] Value Iteration (4.4)
-- [ ] k-armed bandits: ε-greedy, UCB, gradient bandit (ch. 2)
-- [ ] Policy Evaluation, Policy Iteration (4.1, 4.3)
-- [ ] Monte Carlo control (5.4)
-- [ ] SARSA, Q-learning, Expected SARSA (6.4–6.6)
-- [ ] n-step SARSA (7.2)
-- [ ] Dyna-Q (8.2)
+- [x] Monte Carlo control (5.4)
+- [x] SARSA, Q-learning, Expected SARSA (6.4–6.6)
+- [x] n-step SARSA (7.2)
+- [x] Dyna-Q (8.2)
 - [ ] Deep RL: DQN, REINFORCE, A2C, PPO
 - [ ] MARL: independent learners, centralised critics, value decomposition
 
-Unimplemented algorithms ship as documented stubs; their tests in `tests/test_algorithms_learn.py` are skipped until they're written.
+`tests/test_algorithms_learn.py` checks each method three ways: against small episodes worked out by hand, against the methods it should reduce to (n-step SARSA with n = 1 is SARSA, Expected SARSA with ε = 0 is Q-learning, Dyna-Q without planning is Q-learning), and against results from the book: on CliffWalking Q-learning learns the edge path (−13) while SARSA keeps away from it and earns more while exploring (Example 6.6), planning makes Dyna-Q solve a maze in far fewer real steps (Figure 8.2), and on the 10-armed testbed exploring beats greedy and UCB beats ε-greedy (Figures 2.2 and 2.4).
 
 ## License
 

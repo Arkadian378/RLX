@@ -28,7 +28,7 @@ const GridView3D = dynamic(() => import('./GridView3D'), {
 const GRID_ALGOS = [RANDOM_BASELINE, ...ALGORITHMS.filter((a) => a.kind !== 'bandit')];
 const TILE_NAMES: Record<Tile, string> = { S: 'start', '.': 'floor', '#': 'wall', G: 'goal', H: 'hole', C: 'cliff' };
 
-const accentOf = (algoId: string, rival: boolean): RGB => (algoId === 'random' ? C.magenta : rival ? [190, 120, 255] : C.cyan);
+const accentOf = (algoId: string, rival: boolean): RGB => (algoId === 'random' ? C.ash : rival ? C.blush : C.crimson);
 
 interface LabProps {
   /** Fix the main algorithm (an algorithm's card). Free when omitted (/lab). */
@@ -126,8 +126,8 @@ export default function Lab({ algorithm, env }: LabProps) {
               </div>
             );
           })}
-          <label className="flex cursor-pointer items-center gap-2 border-t border-line pt-3 text-sm text-slate-200">
-            <input type="checkbox" className="accent-cyan" checked={comparing} onChange={(e) => engine.setComparing(e.target.checked)} />
+          <label className="flex cursor-pointer items-center gap-2 border-t border-line pt-3 text-sm text-bone">
+            <input type="checkbox" className="accent-crimson" checked={comparing} onChange={(e) => engine.setComparing(e.target.checked)} />
             Compare side by side
           </label>
         </Section>
@@ -155,7 +155,7 @@ export default function Lab({ algorithm, env }: LabProps) {
           <div className="space-y-1.5">
             <div className="flex justify-between font-mono text-xs">
               <span className="text-mist">speed</span>
-              <span className="text-cyan">{SPEEDS[engine.speed].label}</span>
+              <span className="text-rose">{SPEEDS[engine.speed].label}</span>
             </div>
             <input
               type="range"
@@ -186,7 +186,7 @@ export default function Lab({ algorithm, env }: LabProps) {
           {engine.notReady && <p className="text-xs text-mist">{engine.notReady}</p>}
           {engine.play && (
             <p className="font-mono text-xs text-mist">
-              Arrow keys or WASD · return <span className="text-cyan">{fmt(engine.play.ret)}</span>
+              Arrow keys or WASD · return <span className="text-rose">{fmt(engine.play.ret)}</span>
               {engine.play.done && <span className="text-gold"> · episode over</span>}
             </p>
           )}
@@ -279,9 +279,9 @@ function PaneHud({ engine, index }: { engine: LabEngine; index: number }) {
       {score ? (
         <div className="flex gap-3 font-mono text-xs">
           <span className="text-gold">{score.goal} reached the goal</span>
-          {engine.world.layout.join('').includes('H') && <span className="text-magenta">{score.fell} fell in</span>}
+          {engine.world.layout.join('').includes('H') && <span className="text-ember">{score.fell} fell in</span>}
           {score.finished === score.n && <span className="text-mist">{score.out} ran out of steps</span>}
-          {score.meanReturn !== null && <span className="text-slate-300">mean return {fmt(score.meanReturn)}</span>}
+          {score.meanReturn !== null && <span className="text-bone/80">mean return {fmt(score.meanReturn)}</span>}
         </div>
       ) : (
         <div className="flex gap-4 font-mono text-xs text-mist">
@@ -322,7 +322,7 @@ function Readout({ engine, index, state }: { engine: LabEngine; index: number; s
         cell ({r}, {c}) · <span className="text-white">{TILE_NAMES[tile]}</span>
       </span>
       <span>
-        V = <span className="text-cyan">{fmt(agent.values()[state])}</span>
+        V = <span className="text-rose">{fmt(agent.values()[state])}</span>
       </span>
       {q && (
         <span>
@@ -395,7 +395,7 @@ function NumberField({ label, value, onChange, min, max, step = 1 }: { label: st
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="panel space-y-3 p-4">
-      <h3 className="eyebrow text-cyan/80">{title}</h3>
+      <h3 className="eyebrow text-rose/80">{title}</h3>
       {children}
     </div>
   );
@@ -421,10 +421,10 @@ function Btn({
   className?: string;
 }) {
   const look = primary
-    ? 'border-cyan bg-cyan text-ink shadow-[0_0_16px_rgba(0,240,255,0.45)] hover:bg-cyan/90'
+    ? 'border-crimson bg-crimson text-white shadow-[0_0_16px_rgba(227,23,62,0.45)] hover:bg-crimson/90'
     : active
-      ? 'border-cyan/70 bg-cyan/10 text-cyan'
-      : 'border-line bg-panel text-slate-200 hover:border-cyan/50 hover:text-cyan';
+      ? 'border-crimson/70 bg-crimson/10 text-rose'
+      : 'border-line bg-panel text-bone hover:border-crimson/50 hover:text-rose';
   return (
     <button
       type="button"
@@ -447,7 +447,7 @@ function Chip({ children, active, onClick, title }: { children: React.ReactNode;
       title={title}
       aria-pressed={active}
       className={`rounded-full border px-2.5 py-1 font-mono text-[11px] transition ${
-        active ? 'border-cyan bg-cyan/15 text-cyan' : 'border-line text-mist hover:border-cyan/40 hover:text-slate-200'
+        active ? 'border-crimson bg-crimson/15 text-rose' : 'border-line text-mist hover:border-crimson/40 hover:text-bone'
       }`}
     >
       {children}
@@ -465,7 +465,7 @@ function Segmented<T extends string>({ value, options, onChange, icon }: { value
           type="button"
           aria-pressed={value === v}
           onClick={() => onChange(v)}
-          className={`rounded px-2.5 py-1 font-mono text-xs transition ${value === v ? 'bg-cyan/15 text-cyan' : 'text-mist hover:text-slate-200'}`}
+          className={`rounded px-2.5 py-1 font-mono text-xs transition ${value === v ? 'bg-crimson/15 text-rose' : 'text-mist hover:text-bone'}`}
         >
           {label}
         </button>
@@ -477,7 +477,7 @@ function Segmented<T extends string>({ value, options, onChange, icon }: { value
 function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
     <label className="flex cursor-pointer items-center gap-1.5 px-1 font-mono text-xs text-mist">
-      <input type="checkbox" className="accent-cyan" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <input type="checkbox" className="accent-crimson" checked={checked} onChange={(e) => onChange(e.target.checked)} />
       {label}
     </label>
   );

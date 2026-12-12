@@ -147,14 +147,14 @@ function drawGrid(
     // Base tile
     let base: RGB = C.tile;
     if (t === '#') base = C.wall;
-    else if (t === 'C') base = [60, 6, 24];
+    else if (t === 'C') base = [22, 24, 32];
     else if (!crowd && !brush && options.layer === 'values' && live(s)) base = vs.color(V[s]);
     ctx.fillStyle = css(base);
     roundRect(ctx, inner.x, inner.y, inner.w, inner.h, cell * 0.08);
     ctx.fill();
 
     if (t === '#') {
-      ctx.strokeStyle = css(mix(C.wall, C.violet, 0.5), 0.8);
+      ctx.strokeStyle = css(mix(C.wall, C.crimson, 0.3), 0.8);
       ctx.lineWidth = 1;
       ctx.stroke();
     }
@@ -204,16 +204,16 @@ function drawGrid(
       ctx.restore();
     } else if (t === 'H') {
       ctx.save();
-      ctx.shadowColor = css(C.magenta);
+      ctx.shadowColor = css(C.ash);
       ctx.shadowBlur = 14 * k;
-      ctx.strokeStyle = css(C.magenta);
+      ctx.strokeStyle = css(C.ash);
       ctx.lineWidth = Math.max(2, 4 * k);
       ctx.beginPath();
       ctx.arc(cx, cy, cell * 0.28, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     } else if (t === 'S') {
-      ctx.strokeStyle = css(C.cyan, 0.9);
+      ctx.strokeStyle = css(C.blush, 0.9);
       ctx.lineWidth = Math.max(1.5, 2.5 * k);
       roundRect(ctx, inner.x + 1, inner.y + 1, inner.w - 2, inner.h - 2, cell * 0.08);
       ctx.stroke();
@@ -241,8 +241,8 @@ function drawGrid(
   const trail = crowd || brush ? [] : options.trail ? engine.trail(index) : [];
   if (trail.length > 1) {
     ctx.save();
-    ctx.strokeStyle = css(C.gold, 0.85);
-    ctx.shadowColor = css(C.gold);
+    ctx.strokeStyle = css(C.blush, 0.85);
+    ctx.shadowColor = css(C.blush);
     ctx.shadowBlur = 8 * k;
     ctx.lineWidth = Math.max(1.5, 3 * k);
     ctx.lineJoin = 'round';
@@ -270,7 +270,7 @@ function drawGrid(
     const jy = many ? (hash(i * 2 + 7) - 0.5) * 0.62 : 0;
     const px = x0 + (m.col + 0.5 + jx) * cell;
     const py = y0 + (m.row + 0.5 + jy) * cell;
-    const color = m.fate === 'goal' ? C.gold : m.fate === 'hole' ? mix(C.magenta, C.ink, 0.4) : accent;
+    const color = m.fate === 'goal' ? C.gold : m.fate === 'hole' ? mix(C.ash, C.ink, 0.4) : accent;
     const rad = many ? Math.max(2.2, cell * 0.075) : cell * 0.2;
     ctx.fillStyle = css(color, 0.22);
     ctx.beginPath();
@@ -311,7 +311,7 @@ function hatch(ctx: CanvasRenderingContext2D, r: { x: number; y: number; w: numb
   ctx.beginPath();
   ctx.rect(r.x, r.y, r.w, r.h);
   ctx.clip();
-  ctx.strokeStyle = css(C.magenta, 0.55);
+  ctx.strokeStyle = css(C.ash, 0.6);
   ctx.lineWidth = Math.max(1, cell * 0.03);
   const step = cell * 0.18;
   for (let d = -r.h; d < r.w; d += step) {

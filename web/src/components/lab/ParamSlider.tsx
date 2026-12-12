@@ -19,7 +19,7 @@ export default function ParamSlider({ spec, value, onChange }: { spec: ParamSpec
     <div className="space-y-1.5" title={spec.hint}>
       <label htmlFor={id} className="flex items-baseline justify-between font-mono text-xs">
         <span className="text-mist">{spec.label}</span>
-        <span className="text-cyan">{fmtParam(spec, value)}</span>
+        <span className="text-rose">{fmtParam(spec, value)}</span>
       </label>
       <input
         id={id}

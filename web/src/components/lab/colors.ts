@@ -2,29 +2,33 @@
  * Colours shared by the 2D and 3D views, so both tell the same story.
  *
  * Values are coloured relative to the others on the grid:
- *  - when some are negative and some positive, magenta is bad, cyan is good,
- *    and 0 is dark (each side scaled by the largest magnitude);
- *  - when all have the same sign, the range is stretched from violet (worst)
- *    to cyan (best), so differences stay visible even if every value is small.
+ *  - when some are negative and some positive, cold ash is bad, warm crimson
+ *    is good, and 0 is dark (each side scaled by the largest magnitude);
+ *  - when all have the same sign, the range is stretched from wine (worst)
+ *    through crimson to ember (best), so differences stay visible even if
+ *    every value is small.
  */
 export type RGB = [number, number, number];
 
 export const C = {
-  ink: [5, 5, 10] as RGB,
-  tile: [20, 20, 38] as RGB,
-  wall: [44, 44, 74] as RGB,
-  cyan: [0, 240, 255] as RGB,
-  magenta: [255, 0, 85] as RGB,
-  violet: [112, 0, 255] as RGB,
-  gold: [255, 200, 61] as RGB,
-  white: [235, 240, 255] as RGB,
-  mist: [139, 139, 167] as RGB,
+  ink: [11, 4, 6] as RGB,
+  tile: [28, 14, 19] as RGB,
+  wall: [56, 30, 39] as RGB,
+  crimson: [227, 23, 62] as RGB,
+  ember: [255, 106, 61] as RGB,
+  wine: [92, 15, 36] as RGB,
+  gold: [242, 181, 68] as RGB,
+  blush: [246, 215, 220] as RGB,
+  /** The cold counterpart: negative values, the random baseline, ice and the cliff. */
+  ash: [126, 140, 168] as RGB,
+  white: [248, 238, 240] as RGB,
+  mist: [160, 140, 144] as RGB,
 };
 
 export const css = ([r, g, b]: RGB, a = 1) => `rgba(${r | 0}, ${g | 0}, ${b | 0}, ${a})`;
 export const mix = (a: RGB, b: RGB, t: number): RGB => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
-/** Lowest stretch position: the worst value is violet, not black. */
+/** Lowest stretch position: the worst value is wine, not black. */
 const LOW = 0.2;
 
 export interface ValueScale {
@@ -59,9 +63,12 @@ export function valueScale(values: ArrayLike<number>, include: (s: number) => bo
   const color = (v: number): RGB => {
     const x = t(v);
     if (x === 0) return C.tile;
-    if (mixed) return x < 0 ? mix(C.tile, C.magenta, Math.min(1, -x) * 0.9) : mix(C.tile, C.cyan, Math.min(1, x) * 0.9);
-    // violet -> blue -> cyan
-    return x < 0.6 ? mix(C.violet, [40, 110, 255], (x - LOW) / (0.6 - LOW)) : mix([40, 110, 255], C.cyan, (x - 0.6) / 0.4);
+    if (mixed) {
+      if (x < 0) return mix(C.tile, C.ash, Math.min(1, -x) * 0.85);
+      return x < 0.55 ? mix(C.tile, C.crimson, x / 0.55) : mix(C.crimson, C.ember, (x - 0.55) / 0.45);
+    }
+    // wine -> crimson -> ember
+    return x < 0.6 ? mix(C.wine, C.crimson, (x - LOW) / (0.6 - LOW)) : mix(C.crimson, C.ember, (x - 0.6) / 0.4);
   };
   const height = (v: number) => {
     if (flat) return min === 0 ? 0 : 0.5;

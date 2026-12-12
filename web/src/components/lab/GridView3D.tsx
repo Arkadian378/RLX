@@ -3,7 +3,7 @@
 /**
  * The grid as a 3D landscape: each tile rises with its value, so as the agent
  * learns you see the value spread from the goal like a growing city. Arrows
- * lie on the tiles, agents are glowing orbs, and bloom makes the neon glow.
+ * lie on the tiles, agents are glowing orbs, and bloom makes the light glow.
  *
  * The scene renders on demand: only while something moves (training,
  * playback, tiles settling, the camera) and never when the page is idle.
@@ -25,40 +25,30 @@ interface Props {
   accent: RGB;
   brush: Tile | null;
   onHover: (state: number | null) => void;
-  /** Landing page: the camera turns slowly by itself and cannot be moved. */
-  showcase?: boolean;
-  className?: string;
 }
 
 export default function GridView3D(props: Props) {
   const { rows, cols } = props.engine.panes[props.index].env;
   const span = Math.max(rows, cols);
-  const showcase = props.showcase ?? false;
   return (
-    <div
-      className={props.className ?? 'relative w-full'}
-      style={props.className ? undefined : { aspectRatio: rows > cols ? '4 / 5' : cols > rows * 1.8 ? '2 / 1' : '4 / 3' }}
-    >
+    <div className="relative w-full" style={{ aspectRatio: rows > cols ? '4 / 5' : cols > rows * 1.8 ? '2 / 1' : '4 / 3' }}>
       <Canvas
-        frameloop={showcase ? 'always' : 'demand'}
+        frameloop="demand"
         dpr={[1, 2]}
         camera={{ position: [0, span * 1.05, span * 0.95], fov: 40, near: 0.1, far: 200 }}
         gl={{ antialias: true, powerPreference: 'high-performance' }}
         onPointerLeave={() => props.onHover(null)}
       >
-        <color attach="background" args={['#05050A']} />
-        <fog attach="fog" args={['#05050A', span * 1.6, span * 4]} />
+        <color attach="background" args={['#0B0406']} />
+        <fog attach="fog" args={['#0B0406', span * 1.6, span * 4]} />
         <ambientLight intensity={0.35} />
         <directionalLight position={[span, span * 2, span * 0.6]} intensity={1.4} />
-        <pointLight position={[-span, span, -span]} intensity={40} color="#7000FF" distance={span * 4} />
+        <pointLight position={[-span, span, -span]} intensity={40} color="#E3173E" distance={span * 4} />
         <World {...props} />
         <Floor span={span} />
         <OrbitControls
           makeDefault
-          autoRotate={showcase}
-          autoRotateSpeed={0.35}
-          enableZoom={!showcase}
-          enableRotate={!props.brush && !showcase}
+          enableRotate={!props.brush}
           enablePan={false}
           minDistance={span * 0.6}
           maxDistance={span * 3}
@@ -75,7 +65,7 @@ export default function GridView3D(props: Props) {
 
 function Floor({ span }: { span: number }) {
   return (
-    <gridHelper args={[span * 3, span * 3, '#1A1A2E', '#0E0E1C']} position={[0, -0.02, 0]} />
+    <gridHelper args={[span * 3, span * 3, '#2B141A', '#170A0E']} position={[0, -0.02, 0]} />
   );
 }
 
@@ -112,7 +102,7 @@ function World({ engine, index, options, accent, brush, onHover }: Props) {
   const trail = useMemo(() => {
     const geom = new THREE.BufferGeometry();
     geom.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3 * 4000), 3));
-    const mat = new THREE.LineBasicMaterial({ color: new THREE.Color(1.6, 1.15, 0.3), toneMapped: false, transparent: true, opacity: 0.9 });
+    const mat = new THREE.LineBasicMaterial({ color: new THREE.Color(1.7, 1.25, 1.3), toneMapped: false, transparent: true, opacity: 0.9 });
     return new THREE.Line(geom, mat);
   }, []);
 
@@ -145,24 +135,24 @@ function World({ engine, index, options, accent, brush, onHover }: Props) {
       const t = env.tile(s);
       let target = BASE;
       let side: RGB = C.tile;
-      let top: RGB = [26, 26, 46];
+      let top: RGB = [36, 18, 24];
       let glow = 1;
       if (t === '#') {
         target = WALL;
-        side = [30, 30, 54];
-        top = [70, 40, 160];
+        side = [40, 20, 27];
+        top = [104, 30, 52];
         glow = 0.9;
       } else if (t === 'H') {
         target = 0.03;
-        side = [12, 4, 10];
-        top = [40, 0, 16];
+        side = [6, 6, 10];
+        top = [16, 18, 26];
       } else if (t === 'G') {
         target = BASE;
         top = [120, 90, 20];
       } else if (t === 'C') {
         target = 0.05;
-        side = [60, 4, 22];
-        top = [200, 0, 60];
+        side = [22, 24, 32];
+        top = [72, 82, 106];
         glow = 0.8;
       } else if (showValues && pane.trainer.count > 0) {
         target = BASE + RISE * vs.height(V[s]);
@@ -220,7 +210,7 @@ function World({ engine, index, options, accent, brush, onHover }: Props) {
       const y = heightAt(m.row, m.col) + size + (m.fate === 'hole' ? -0.25 : 0.02);
       _m.compose(_p.set(x, y, z), _q.identity(), _s.set(size, size, size));
       orbs.current.setMatrixAt(i, _m);
-      const color = m.fate === 'goal' ? C.gold : m.fate === 'hole' ? C.magenta : accent;
+      const color = m.fate === 'goal' ? C.gold : m.fate === 'hole' ? C.ash : accent;
       orbs.current.setColorAt(i, toColor(color, m.fate === 'hole' ? 0.6 : 2.2));
     }
     orbs.current.instanceMatrix.needsUpdate = true;
@@ -288,7 +278,7 @@ function World({ engine, index, options, accent, brush, onHover }: Props) {
         return (
           <mesh key={s} position={[x, 0.06, z]} rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}>
             <torusGeometry args={[0.3, 0.035, 10, 40]} />
-            <meshBasicMaterial color={[2.2, 0, 0.6]} toneMapped={false} />
+            <meshBasicMaterial color={[1.0, 1.2, 1.7]} toneMapped={false} />
           </mesh>
         );
       })}
@@ -318,7 +308,7 @@ function Goal({ position }: { position: [number, number, number] }) {
   );
 }
 
-/** A cyan frame on the start tile, riding on its current height. */
+/** A blush frame on the start tile, riding on its current height. */
 function StartRing({ position, heights, state }: { position: readonly [number, number]; heights: React.RefObject<Float32Array | null>; state: number }) {
   const ref = useRef<THREE.Mesh>(null);
   useFrame(() => {
@@ -327,7 +317,7 @@ function StartRing({ position, heights, state }: { position: readonly [number, n
   return (
     <mesh ref={ref} position={[position[0], BASE + 0.01, position[1]]} rotation={[-Math.PI / 2, 0, Math.PI / 4]} raycast={() => null}>
       <ringGeometry args={[0.55, 0.62, 4, 1]} />
-      <meshBasicMaterial color={[0, 1.8, 2]} toneMapped={false} />
+      <meshBasicMaterial color={[2, 1.6, 1.7]} toneMapped={false} />
     </mesh>
   );
 }

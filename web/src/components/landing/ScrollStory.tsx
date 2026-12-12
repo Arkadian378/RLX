@@ -1,0 +1,324 @@
+'use client';
+
+/**
+ * The landing page as one long scroll over a fixed 3D scene. Scrolling is the
+ * clock: it runs Value Iteration forward (and back, if you scroll up), draws
+ * the paths, releases the crowd. Text blocks cross-fade on the same clock,
+ * each one arriving while the previous one leaves.
+ */
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import dynamic from 'next/dynamic';
+import Link from 'next/link';
+import { ArrowDown, ArrowRight } from 'lucide-react';
+import Tex from '@/components/site/Tex';
+import { css, C, type RGB } from '@/components/lab/colors';
+import { ALGORITHMS } from '@/rl/registry';
+import type { ScrollState } from './StoryScene';
+import { LENGTH, buildStory, crowdCounts, crowdTime, remap, smooth, sweepAt, type Story } from './story';
+
+const StoryScene = dynamic(() => import('./StoryScene'), { ssr: false });
+
+interface Beat {
+  /** Visible from u = a to u = b (viewport heights of scrolling). */
+  a: number;
+  b: number;
+  render: (story: Story | null) => ReactNode;
+  /** The last block stays, and holds the links. */
+  last?: boolean;
+}
+
+const h2 = 'font-display text-[clamp(2.1rem,4.6vw,4.2rem)] font-bold leading-[1.02] tracking-[-0.025em] text-white';
+const body = 'mt-5 max-w-[36ch] text-lg leading-relaxed text-bone/80 md:text-xl';
+
+function Swatch({ color, label }: { color: RGB; label: string }) {
+  return (
+    <span className="mb-4 flex items-center gap-3 text-sm font-medium text-bone/80">
+      <span className="h-1 w-8 rounded-full" style={{ background: css(color), boxShadow: `0 0 12px ${css(color, 0.8)}` }} />
+      {label}
+    </span>
+  );
+}
+
+const BEATS: Beat[] = [
+  {
+    a: -1,
+    b: 0.8,
+    render: () => (
+      <>
+        <h1 className="font-display text-[clamp(3rem,8.4vw,7.6rem)] font-extrabold leading-[0.95] tracking-[-0.04em] text-white">
+          Watch an agent learn.
+        </h1>
+        <p className={body}>Every algorithm on this site runs live in your browser. Scroll, and watch one go from lost to optimal.</p>
+        <div className="mt-10 flex flex-wrap items-center gap-6 text-sm font-medium">
+          <span className="flex items-center gap-2 text-bone/70">
+            <ArrowDown size={16} aria-hidden /> Scroll
+          </span>
+          <Link href="/learn" className="pointer-events-auto text-rose underline-offset-4 hover:underline">
+            Skip to the lessons
+          </Link>
+        </div>
+      </>
+    ),
+  },
+  {
+    a: 0.9,
+    b: 1.75,
+    render: (s) => (
+      <>
+        <h2 className={h2}>It starts knowing nothing.</h2>
+        <p className={body}>
+          Dropped in a maze, the agent moves at random. {s ? s.maze.wander.length - 1 : 90} steps later it is still lost.
+        </p>
+      </>
+    ),
+  },
+  {
+    a: 1.55,
+    b: 2.45,
+    render: () => (
+      <>
+        <h2 className={h2}>The goal is worth 1.</h2>
+        <p className={body}>
+          But every step before it discounts that reward: from two steps away it is worth 0.93, from three 0.86. That factor is <Tex math="\gamma" />.
+        </p>
+      </>
+    ),
+  },
+  {
+    a: 2.5,
+    b: 3.55,
+    render: () => (
+      <>
+        <h2 className={h2}>Value Iteration asks every square: how good is it to stand here?</h2>
+        <p className={body}>It answers from the squares next door: the best one, discounted once.</p>
+        <div className="mt-6 text-xl text-white">
+          <Tex math="V(s) \leftarrow \max_a \big[\, r + \gamma\, V(s') \,\big]" />
+        </div>
+      </>
+    ),
+  },
+  {
+    a: 3.4,
+    b: 4.95,
+    render: (s) => (
+      <>
+        <h2 className={h2}>Value flows back from the goal, one sweep at a time.</h2>
+        <p className={body}>Each tile rises with its value. Scroll back up and the sweeps run backwards.</p>
+        <p className="mt-6 font-mono text-sm text-bone/70">
+          sweep <span data-counter="sweep" className="text-2xl font-semibold text-white tabular-nums">0</span> of {s ? s.maze.sweeps.length - 1 : '…'}
+        </p>
+      </>
+    ),
+  },
+  {
+    a: 5.0,
+    b: 6.25,
+    render: (s) => (
+      <>
+        <h2 className={h2}>Then the best move is simply uphill.</h2>
+        <p className={body}>
+          The policy points every square at its highest neighbour. Follow the arrows and you take the shortest way out: {s ? s.maze.path.length - 1 : '…'} steps.
+        </p>
+      </>
+    ),
+  },
+  {
+    a: 6.9,
+    b: 7.8,
+    render: () => (
+      <>
+        <h2 className={h2}>Two learners, one cliff.</h2>
+        <p className={body}>
+          Sutton &amp; Barto&apos;s Example 6.6. Stepping off the edge costs 100 and sends you back to the start. Both agents learn while taking a random step one time in ten.
+        </p>
+      </>
+    ),
+  },
+  {
+    a: 7.6,
+    b: 8.5,
+    render: (s) => (
+      <>
+        <Swatch color={C.crimson} label={`Q-learning, return ${s?.cliff.q.ret ?? '…'}`} />
+        <h2 className={h2}>Q-learning learns the shortest path, right along the edge.</h2>
+        <p className={body}>It learns about the greedy policy it will follow later, so its own random steps don&apos;t worry it.</p>
+      </>
+    ),
+  },
+  {
+    a: 8.3,
+    b: 9.25,
+    render: (s) => (
+      <>
+        <Swatch color={C.blush} label={`SARSA, return ${s?.cliff.sarsa.ret ?? '…'}`} />
+        <h2 className={h2}>SARSA learns from the moves it really makes.</h2>
+        <p className={body}>Random ones included. One slip by the edge costs 100, so it takes the long way, along the far side.</p>
+      </>
+    ),
+  },
+  {
+    a: 9.8,
+    b: 10.7,
+    render: () => (
+      <>
+        <h2 className={h2}>On ice, you go where you meant to only a third of the time.</h2>
+        <p className={body}>FrozenLake: every move can slip sideways. A good plan accounts for where you might end up, not just where you aim.</p>
+      </>
+    ),
+  },
+  {
+    a: 10.5,
+    b: 11.75,
+    render: () => (
+      <>
+        <h2 className={h2}>One plan, a hundred agents.</h2>
+        <p className={body}>The plan never risks a hole. It would rather run out of its 200 steps.</p>
+        <ul className="mt-6 grid max-w-sm grid-cols-2 gap-x-6 gap-y-2 text-sm text-bone/80">
+          {(
+            [
+              ['goal', C.gold, 'reached the goal'],
+              ['walking', C.crimson, 'still on the ice'],
+              ['hole', C.ash, 'fell through'],
+              ['stopped', C.mist, 'ran out of steps'],
+            ] as const
+          ).map(([key, color, label]) => (
+            <li key={key} className="flex items-baseline gap-2">
+              <span className="h-2 w-2 shrink-0 translate-y-[-1px] rounded-full" style={{ background: css(color) }} />
+              <span data-counter={key} className="font-mono text-lg font-semibold text-white tabular-nums">
+                0
+              </span>
+              {label}
+            </li>
+          ))}
+        </ul>
+      </>
+    ),
+  },
+  {
+    a: 12.0,
+    b: Infinity,
+    last: true,
+    render: () => (
+      <>
+        <h2 className={h2}>That was three of {ALGORITHMS.length} algorithms.</h2>
+        <p className={body}>Each one has a page with its update rule, an explanation, and a lab where you change its parameters while it learns.</p>
+        <div className="mt-9 flex flex-wrap gap-3">
+          <Link
+            href="/learn"
+            className="flex items-center gap-2 rounded-full bg-crimson px-6 py-3 font-semibold text-white shadow-[0_0_28px_rgba(227,23,62,0.55)] transition hover:bg-[#F02A50]"
+          >
+            Start learning <ArrowRight size={16} aria-hidden />
+          </Link>
+          <Link href="/lab" className="rounded-full border border-blush/30 bg-ink/50 px-6 py-3 font-semibold text-white backdrop-blur transition hover:border-blush/70">
+            Open the lab
+          </Link>
+        </div>
+      </>
+    ),
+  },
+];
+
+export default function ScrollStory() {
+  const root = useRef<HTMLElement>(null);
+  const blocks = useRef<(HTMLDivElement | null)[]>([]);
+  const scroll = useRef<ScrollState>({ u: 0, reduced: false });
+  const [story, setStory] = useState<Story | null>(null);
+  const register = useCallback((invalidate: () => void) => {
+    scroll.current.invalidate = invalidate;
+    return () => {
+      scroll.current.invalidate = undefined;
+    };
+  }, []);
+
+  // ~0.2 s of real training: done after the first paint, so the page shows at once.
+  useEffect(() => {
+    const id = window.setTimeout(() => setStory(buildStory()), 30);
+    return () => window.clearTimeout(id);
+  }, []);
+
+  useEffect(() => {
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let frame = 0;
+
+    const update = () => {
+      frame = 0;
+      const el = root.current;
+      if (!el) return;
+      const vh = window.innerHeight;
+      const u = Math.max(0, Math.min(LENGTH, -el.getBoundingClientRect().top / vh));
+      const reduced = motion.matches;
+      scroll.current.u = u;
+      scroll.current.reduced = reduced;
+
+      BEATS.forEach((beat, i) => {
+        const node = blocks.current[i];
+        if (!node) return;
+        const enter = beat.a < 0 ? 1 : smooth(remap(u, beat.a, beat.a + 0.35));
+        const leave = beat.last ? 0 : smooth(remap(u, beat.b - 0.35, beat.b));
+        const o = enter * (1 - leave);
+        node.style.opacity = String(o);
+        node.style.transform = reduced ? '' : `translate3d(0, ${(1 - enter) * 48 - leave * 48}px, 0) scale(${0.97 + 0.03 * enter})`;
+        node.style.filter = reduced || o > 0.98 ? '' : `blur(${(1 - o) * 8}px)`;
+        // Only the block on screen can be clicked or reached with the keyboard.
+        node.inert = o < 0.5;
+      });
+
+      if (story) {
+        const sweep = Math.round(sweepAt(u, story));
+        const counts = crowdCounts(story, crowdTime(u, story));
+        const set = (key: string, value: number) => {
+          const node = el.querySelector(`[data-counter="${key}"]`);
+          if (node && node.textContent !== String(value)) node.textContent = String(value);
+        };
+        set('sweep', sweep);
+        set('goal', counts.goal);
+        set('hole', counts.hole);
+        set('walking', u < 10.2 ? 100 : counts.walking);
+        set('stopped', counts.stopped);
+      }
+      scroll.current.invalidate?.();
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+
+    update();
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule);
+    motion.addEventListener('change', schedule);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', schedule);
+      motion.removeEventListener('change', schedule);
+    };
+  }, [story]);
+
+  return (
+    <section ref={root} aria-label="How an agent learns, in three worlds" className="relative" style={{ height: `${(LENGTH + 1) * 100}svh` }}>
+      <div className="sticky top-0 h-[100svh] overflow-hidden">
+        <div className="absolute inset-0">{story && <StoryScene story={story} scroll={scroll} register={register} />}</div>
+        {/* Shade behind the text: on the left on wide screens, at the bottom on tall ones. */}
+        <div className="pointer-events-none absolute inset-y-0 left-0 hidden w-[62%] bg-gradient-to-r from-ink via-ink/75 to-transparent md:block" />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[62%] bg-gradient-to-t from-ink via-ink/85 to-transparent md:hidden" />
+
+        {BEATS.map((beat, i) => (
+          <div
+            key={i}
+            className="pointer-events-none absolute inset-x-5 bottom-[8svh] md:inset-x-auto md:bottom-auto md:left-[max(1.25rem,calc((100vw-80rem)/2+1.25rem))] md:top-1/2 md:w-[min(38rem,46vw)] md:-translate-y-1/2"
+          >
+            <div
+              ref={(node) => {
+                blocks.current[i] = node;
+              }}
+              className={beat.last ? 'pointer-events-auto' : ''}
+              style={{ opacity: beat.a < 0 ? 1 : 0 }}
+            >
+              {beat.render(story)}
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}

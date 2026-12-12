@@ -1,23 +1,33 @@
 @import "tailwindcss";
 
-/* The palette of the portfolio: near-black, neon cyan, magenta and violet. */
+/*
+ * Crimson night: a warm black with a red undertone, crimson as the voice of
+ * the site, ember for what is best, wine for what is worst, and one cold
+ * colour (ash) for what is negative or random. Gold is kept for the goal.
+ */
 @theme {
-  --color-ink: #05050A;
-  --color-panel: #0A0A14;
-  --color-line: #1A1A2E;
-  --color-cyan: #00F0FF;
-  --color-magenta: #FF0055;
-  --color-violet: #7000FF;
-  --color-gold: #FFC83D;
-  --color-mist: #8B8BA7;
+  --color-ink: #0B0406;
+  --color-panel: #150A0E;
+  --color-line: #2B141A;
+  --color-crimson: #E3173E;
+  /* Crimson for text: lighter, so small type keeps a 6:1 contrast on ink. */
+  --color-rose: #FF5470;
+  --color-ember: #FF6A3D;
+  --color-wine: #5C0F24;
+  --color-blush: #F6D7DC;
+  --color-bone: #F1E6E8;
+  --color-gold: #F2B544;
+  --color-ash: #8E9AB5;
+  --color-mist: #A08C90;
 
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-bricolage), var(--font-inter), ui-sans-serif, sans-serif;
   --font-mono: var(--font-jetbrains), ui-monospace, monospace;
 }
 
 html,
 body {
-  background: #05050A;
+  background: #0B0406;
 }
 
 html {
@@ -25,47 +35,40 @@ html {
 }
 
 ::selection {
-  background: #FF0055;
-  color: #05050A;
+  background: #E3173E;
+  color: #fff;
 }
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: #00F0FF44 transparent;
+  scrollbar-color: #E3173E55 transparent;
 }
 
 :focus-visible {
-  outline: 2px solid #00F0FF;
+  outline: 2px solid #FF5470;
   outline-offset: 2px;
 }
 
-/* Faint scanlines over hero areas, as on the portfolio. */
-.scanlines {
-  background: repeating-linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 0, rgba(255, 255, 255, 0.025) 1px, transparent 1px, transparent 3px);
-  mix-blend-mode: overlay;
-  pointer-events: none;
-}
-
-/* A thin glowing frame for panels. */
+/* Panels: a faint wine glass over the dark. */
 .panel {
-  background: linear-gradient(180deg, rgba(14, 14, 28, 0.86), rgba(8, 8, 16, 0.86));
-  border: 1px solid #1A1A2E;
+  background: linear-gradient(180deg, rgba(26, 12, 17, 0.88), rgba(14, 6, 9, 0.88));
+  border: 1px solid #2B141A;
   border-radius: 14px;
   backdrop-filter: blur(10px);
 }
 
-.glow-cyan {
-  text-shadow: 0 0 18px rgba(0, 240, 255, 0.55);
+.glow-crimson {
+  text-shadow: 0 0 22px rgba(227, 23, 62, 0.55);
 }
-.glow-magenta {
-  text-shadow: 0 0 18px rgba(255, 0, 85, 0.55);
+.glow-ember {
+  text-shadow: 0 0 18px rgba(255, 106, 61, 0.5);
 }
 
+/* Section labels in panels and pages: small and quiet, in sentence case. */
 .eyebrow {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.28em;
-  text-transform: uppercase;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
 }
 
 @keyframes rise {
@@ -85,18 +88,13 @@ html {
   animation-delay: var(--d, 0ms);
 }
 
-@keyframes pulse-line {
-  0%, 100% { opacity: 0.35; }
-  50% { opacity: 1; }
-}
-
-/* Range sliders in the HUD style. */
+/* Range sliders. */
 input[type='range'].slider {
   appearance: none;
   width: 100%;
   height: 4px;
   border-radius: 4px;
-  background: linear-gradient(90deg, #00F0FF var(--fill, 50%), #1A1A2E var(--fill, 50%));
+  background: linear-gradient(90deg, #E3173E var(--fill, 50%), #2B141A var(--fill, 50%));
   cursor: pointer;
 }
 input[type='range'].slider::-webkit-slider-thumb {
@@ -104,29 +102,32 @@ input[type='range'].slider::-webkit-slider-thumb {
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  background: #05050A;
-  border: 2px solid #00F0FF;
-  box-shadow: 0 0 10px #00F0FF;
+  background: #0B0406;
+  border: 2px solid #FF5470;
+  box-shadow: 0 0 10px #E3173E;
 }
 input[type='range'].slider::-moz-range-thumb {
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  background: #05050A;
-  border: 2px solid #00F0FF;
-  box-shadow: 0 0 10px #00F0FF;
+  background: #0B0406;
+  border: 2px solid #FF5470;
+  box-shadow: 0 0 10px #E3173E;
 }
 
 /* Explanations written as Markdown. */
 .prose-rl {
-  color: #C9C9DA;
+  color: #E2D3D6;
   line-height: 1.75;
   font-size: 1.02rem;
+  max-width: 72ch;
 }
 .prose-rl h2 {
   color: #fff;
-  font-size: 1.5rem;
+  font-family: var(--font-display);
+  font-size: 1.6rem;
   font-weight: 700;
+  letter-spacing: -0.01em;
   margin: 2.4rem 0 0.9rem;
 }
 .prose-rl h3 {
@@ -139,7 +140,7 @@ input[type='range'].slider::-moz-range-thumb {
   margin: 0.9rem 0;
 }
 .prose-rl a {
-  color: #00F0FF;
+  color: #FF5470;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -153,14 +154,14 @@ input[type='range'].slider::-moz-range-thumb {
 .prose-rl code {
   font-family: var(--font-mono);
   font-size: 0.9em;
-  color: #00F0FF;
-  background: rgba(0, 240, 255, 0.07);
+  color: #FF8A9C;
+  background: rgba(227, 23, 62, 0.09);
   padding: 0.1em 0.35em;
   border-radius: 4px;
 }
 .prose-rl pre {
-  background: #0A0A14;
-  border: 1px solid #1A1A2E;
+  background: #150A0E;
+  border: 1px solid #2B141A;
   border-radius: 10px;
   padding: 1rem;
   overflow-x: auto;
@@ -168,12 +169,12 @@ input[type='range'].slider::-moz-range-thumb {
 .prose-rl pre code {
   background: none;
   padding: 0;
-  color: #C9C9DA;
+  color: #E2D3D6;
 }
 .prose-rl blockquote {
-  border-left: 2px solid #7000FF;
+  border-left: 2px solid #E3173E;
   padding-left: 1rem;
-  color: #A9A9C4;
+  color: #C4AEB3;
 }
 .prose-rl .katex-display {
   overflow-x: auto;

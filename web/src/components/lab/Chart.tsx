@@ -76,7 +76,7 @@ export default function Chart({ series, unit, title }: { series: Series[]; unit:
           const v = lo + (hi - lo) * f;
           return (
             <g key={f}>
-              <line x1={PAD.l} x2={W - PAD.r} y1={Y(v)} y2={Y(v)} stroke="#1A1A2E" />
+              <line x1={PAD.l} x2={W - PAD.r} y1={Y(v)} y2={Y(v)} stroke="#2B141A" />
               <text x={PAD.l - 8} y={Y(v) + 4} textAnchor="end" className="fill-mist font-mono" fontSize={10}>
                 {fmt(v)}
               </text>

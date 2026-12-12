@@ -10,9 +10,9 @@ export default function Footer() {
         </span>
         <span>Every run on this site is computed live in your browser. Nothing is pre-recorded.</span>
         <span className="ml-auto flex gap-5">
-          <Link href="/learn" className="hover:text-cyan">Learn</Link>
-          <Link href="/lab" className="hover:text-cyan">Lab</Link>
-          <a href={SITE.repo} target="_blank" rel="noreferrer" className="hover:text-cyan">GitHub</a>
+          <Link href="/learn" className="hover:text-rose">Learn</Link>
+          <Link href="/lab" className="hover:text-rose">Lab</Link>
+          <a href={SITE.repo} target="_blank" rel="noreferrer" className="hover:text-rose">GitHub</a>
         </span>
       </div>
     </footer>

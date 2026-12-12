@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rlx"
+version = "0.1.0"
+description = "Reinforcement Learning, Deep RL and MARL algorithms implemented from scratch, the reference library behind the RLX site."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = ["numpy>=1.24"]
+
+[project.optional-dependencies]
+viz = ["pillow>=10.1"]
+dev = ["rlx[viz]", "pytest>=8", "ruff>=0.5"]
+
+[tool.setuptools.packages.find]
+include = ["rlx*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+extend-exclude = ["*.md"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]

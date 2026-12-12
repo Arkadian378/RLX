@@ -1,0 +1,178 @@
+/**
+ * Agent interfaces, the same shape as `rlx/core/agent.py`.
+ *
+ * The training loop talks to every agent through a few hooks:
+ *
+ *     beginEpisode(s) -> act(s) -> observe(transition) -> ... -> endEpisode()
+ *
+ * Planning agents (Dynamic Programming) do not need experience at all: they
+ * read the model P of the environment and improve through `planStep`.
+ *
+ * Hyperparameters live in `params` and are read every time they are used, so
+ * a slider moved in the middle of training takes effect on the next update.
+ */
+import type { GridEnv } from './grid';
+import { Rng, argmaxRandom } from './random';
+
+export interface Transition {
+  state: number;
+  action: number;
+  reward: number;
+  next: number;
+  terminated: boolean;
+  truncated: boolean;
+}
+
+export type Params = Record<string, number>;
+
+export abstract class Agent {
+  readonly nStates: number;
+  readonly nActions: number;
+  params: Params;
+  rng: Rng;
+
+  constructor(nStates: number, nActions: number, params: Params, seed?: number) {
+    this.nStates = nStates;
+    this.nActions = nActions;
+    this.params = params;
+    this.rng = new Rng(seed);
+  }
+
+  /** Choose an action. `greedy` turns exploration off (evaluation). */
+  abstract act(state: number, greedy?: boolean): number;
+  beginEpisode(_state: number): void {}
+  observe(_t: Transition): void {}
+  endEpisode(): void {}
+
+  /** State values V(s), for colours and heights. */
+  abstract values(): Float64Array;
+  /** Action probabilities pi(a|s), for the arrows. */
+  abstract policy(): Float64Array[];
+  /** Action values Q(s, a), if the agent has them. */
+  qValues(): Float64Array[] | null {
+    return null;
+  }
+}
+
+/**
+ * An agent backed by a Q table and an epsilon-greedy behaviour policy.
+ * Most control algorithms only differ in how they update Q, so the table,
+ * the exploration and V = max_a Q live here.
+ */
+export class TabularAgent extends Agent {
+  Q: Float64Array[];
+
+  constructor(nStates: number, nActions: number, params: Params, seed?: number) {
+    super(nStates, nActions, params, seed);
+    this.Q = Array.from({ length: nStates }, () => new Float64Array(nActions));
+  }
+
+  get gamma() {
+    return this.params.gamma;
+  }
+  get alpha() {
+    return this.params.alpha;
+  }
+  get epsilon() {
+    return this.params.epsilon;
+  }
+
+  /** argmax_a Q(s, a), ties broken at random: all zeros at the start must not mean "always up". */
+  greedyAction(state: number): number {
+    return argmaxRandom(this.Q[state], this.rng);
+  }
+
+  act(state: number, greedy = false): number {
+    if (!greedy && this.rng.random() < this.epsilon) return this.rng.int(this.nActions);
+    return this.greedyAction(state);
+  }
+
+  /** pi(.|s) of the epsilon-greedy policy; tied best actions share the greedy mass. */
+  actionProbs(state: number): Float64Array {
+    const q = this.Q[state];
+    let best = -Infinity;
+    for (const v of q) best = Math.max(best, v);
+    let ties = 0;
+    for (const v of q) if (v === best) ties++;
+    const eps = this.epsilon;
+    const probs = new Float64Array(this.nActions).fill(eps / this.nActions);
+    for (let a = 0; a < this.nActions; a++) if (q[a] === best) probs[a] += (1 - eps) / ties;
+    return probs;
+  }
+
+  values(): Float64Array {
+    return Float64Array.from(this.Q, (q) => Math.max(...q));
+  }
+
+  policy(): Float64Array[] {
+    return this.Q.map((_, s) => this.actionProbs(s));
+  }
+
+  qValues(): Float64Array[] {
+    return this.Q;
+  }
+}
+
+/**
+ * An agent that computes its policy from the known model P (Dynamic Programming).
+ * `planStep` does one unit of work and returns the largest change in V,
+ * which the trainer uses to detect convergence.
+ */
+export abstract class PlanningAgent extends Agent {
+  readonly env: GridEnv;
+  V: Float64Array;
+  pi: Float64Array[];
+
+  constructor(env: GridEnv, params: Params, seed?: number) {
+    super(env.nStates, env.nActions, params, seed);
+    this.env = env;
+    this.V = new Float64Array(env.nStates);
+    this.pi = Array.from({ length: env.nStates }, () => new Float64Array(env.nActions).fill(1 / env.nActions));
+  }
+
+  get gamma() {
+    return this.params.gamma;
+  }
+
+  abstract planStep(): number;
+
+  act(state: number, greedy = false): number {
+    const probs = this.pi[state];
+    if (greedy) return argmaxRandom(probs, this.rng);
+    return this.rng.categorical(probs);
+  }
+
+  values(): Float64Array {
+    return this.V;
+  }
+
+  policy(): Float64Array[] {
+    return this.pi;
+  }
+
+  qValues(): Float64Array[] {
+    return this.qFromV(this.V);
+  }
+
+  /** One-step lookahead: Q(s,a) = sum over outcomes of p * (r + gamma * V(s') * (not done)). */
+  qFromV(V: Float64Array): Float64Array[] {
+    const gamma = this.gamma;
+    return this.env.P.map((actions) =>
+      Float64Array.from(actions, (outcomes) => {
+        let q = 0;
+        for (const o of outcomes) q += o.p * (o.reward + (o.done ? 0 : gamma * V[o.next]));
+        return q;
+      }),
+    );
+  }
+}
+
+/** The deterministic greedy policy of Q, splitting probability evenly among (near) ties. */
+export function greedyPolicy(Q: Float64Array[]): Float64Array[] {
+  return Q.map((q) => {
+    const best = Math.max(...q);
+    const isBest = Array.from(q, (v) => Math.abs(v - best) <= 1e-8 + 1e-5 * Math.abs(best));
+    const n = isBest.filter(Boolean).length;
+    return Float64Array.from(isBest, (b) => (b ? 1 / n : 0));
+  });
+}

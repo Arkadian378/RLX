@@ -23,3 +23,7 @@ videos/
 .vscode/
 .DS_Store
 Thumbs.db
+
+# Context for coding agents: kept local, copied by hand between machines
+/AGENTS.md
+/CLAUDE.md

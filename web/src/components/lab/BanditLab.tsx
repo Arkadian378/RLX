@@ -43,7 +43,7 @@ const KINDS: Kind[] = [
   {
     id: 'grad',
     name: 'Gradient bandit',
-    color: C.ash,
+    color: C.cyan,
     params: [{ key: 'alpha', label: 'step size', symbol: '\\alpha', min: 0.01, max: 1, step: 0.01, default: 0.1, hint: 'How fast preferences follow surprising rewards.' }],
     make: (p, seed) => new GradientBandit(10, p, seed),
   },
@@ -229,7 +229,7 @@ function Arms({ qStar, agent, probs, color, lo, hi, best }: { qStar: Float64Arra
   const bw = W / 10;
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label="Arms: true values, estimates and pulls">
-      <line x1={0} x2={W} y1={Y(0)} y2={Y(0)} stroke="#2E0A13" />
+      <line x1={0} x2={W} y1={Y(0)} y2={Y(0)} stroke="#2A1022" />
       {Array.from(qStar, (q, a) => {
         const x = a * bw;
         const est = agent.Q[a];
@@ -238,7 +238,7 @@ function Arms({ qStar, agent, probs, color, lo, hi, best }: { qStar: Float64Arra
             <rect x={x + bw * 0.2} width={bw * 0.6} y={Math.min(Y(est), Y(0))} height={Math.abs(Y(est) - Y(0))} fill={css(color, 0.75)} rx={2} />
             <line x1={x + bw * 0.1} x2={x + bw * 0.9} y1={Y(q)} y2={Y(q)} stroke={css(C.gold)} strokeWidth={2} />
             {a === best && <text x={x + bw / 2} y={Y(q) - 5} textAnchor="middle" fontSize={9} className="fill-gold font-mono">best</text>}
-            <rect x={x + bw * 0.15} width={bw * 0.7} y={H - 22} height={4} fill="#2E0A13" rx={2} />
+            <rect x={x + bw * 0.15} width={bw * 0.7} y={H - 22} height={4} fill="#2A1022" rx={2} />
             <rect x={x + bw * 0.15} width={bw * 0.7 * probs[a]} y={H - 22} height={4} fill={css(color)} rx={2} />
             <text x={x + bw / 2} y={H - 6} textAnchor="middle" fontSize={9} className="fill-mist font-mono">
               {agent.N[a]}

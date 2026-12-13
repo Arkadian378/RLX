@@ -44,8 +44,11 @@ export default function StoryScene({ story, scroll, register }: Props) {
       <pointLight position={[-10, 8, -22]} intensity={160} color="#DC143C" distance={90} />
       {/* Back light on the maze, so the hero has depth before any value exists. */}
       <pointLight position={[3, 5, -6]} intensity={70} color="#DC143C" distance={22} />
+      {/* The portfolio's second voice: violet from the far side, cyan over the ice. */}
+      <pointLight position={[14, 7, -30]} intensity={110} color="#7000FF" distance={60} />
+      <pointLight position={[-9, 6, -48]} intensity={60} color="#00F0FF" distance={26} />
       <Director story={story} scroll={scroll} register={register} />
-      <gridHelper args={[240, 240, '#2E0A13', '#140409']} position={[0, -0.02, -25]} />
+      <gridHelper args={[240, 240, '#2A1446', '#110A1E']} position={[0, -0.02, -25]} />
       <EffectComposer>
         <Bloom mipmapBlur intensity={1.1} luminanceThreshold={0.22} luminanceSmoothing={0.25} />
         <Vignette eskil={false} offset={0.25} darkness={0.8} />
@@ -76,9 +79,9 @@ const HIDDEN = new THREE.Matrix4().compose(new THREE.Vector3(0, -50, 0), new THR
 
 const toColor = (rgb: RGB, k = 1) => _c.setRGB((rgb[0] / 255) * k, (rgb[1] / 255) * k, (rgb[2] / 255) * k, THREE.SRGBColorSpace);
 
-/** Value in [0, 1] to colour: wine, then crimson, then ember. 0 is an empty tile. */
+/** Value in [0, 1] to colour: deep violet, then crimson, then ember. 0 is an empty tile. */
 function ramp(x: number): RGB {
-  if (x <= 1e-9) return [30, 9, 15];
+  if (x <= 1e-9) return [24, 12, 32];
   const t = LOW + (1 - LOW) * Math.min(1, x);
   return t < 0.6 ? mix(C.wine, C.crimson, (t - LOW) / (0.6 - LOW)) : mix(C.crimson, C.ember, (t - 0.6) / 0.4);
 }
@@ -244,19 +247,19 @@ function Director({ story, scroll, register }: Props) {
       const env = world === 'maze' ? story.maze.env : world === 'cliff' ? story.cliff.env : story.lake.env;
       const tile = env.tile(s);
       let target = BASE;
-      let top: RGB = [30, 9, 15];
+      let top: RGB = [24, 12, 32];
       let side: RGB = C.tile;
       let glow = 1;
       if (tile === '#') {
         target = WALL;
-        side = [18, 5, 9];
-        top = [48, 12, 23];
+        side = [14, 8, 22];
+        top = [46, 22, 72];
       } else if (tile === 'G') {
         top = [130, 92, 24];
       } else if (tile === 'C') {
         target = 0.04;
-        side = [22, 24, 32];
-        top = [72, 82, 106];
+        side = [8, 22, 28];
+        top = [26, 72, 84];
         glow = 0.85;
       } else if (tile === 'H') {
         target = 0.02;
@@ -271,7 +274,7 @@ function Director({ story, scroll, register }: Props) {
         // Ice: cold, a little higher (and lighter) where the plan expects to do well.
         const v = story.lake.V[s] / lakeMax;
         target = BASE + 0.5 * v;
-        top = mix([18, 20, 28], C.ash, 0.1 + 0.3 * v);
+        top = mix([8, 16, 26], C.cyan, 0.06 + 0.2 * v);
         side = mix(C.ink, top, 0.4);
       }
       const y = h[i] + (target - h[i]) * ease;
@@ -333,13 +336,13 @@ function Director({ story, scroll, register }: Props) {
     const wandering = remap(u, ...T.wander);
     wanderMat.current.opacity = 1 - smooth(remap(u, ...T.wanderFade));
     const lost = drawPath(wander.current, story.maze.wander, at('maze'), wanderMat.current.opacity > 0.01 ? wandering : 0, 0.05, head);
-    if (lost && u < T.wanderFade[1]) orb(0, true, C.ash, 0.2, 1.6, head);
+    if (lost && u < T.wanderFade[1]) orb(0, true, C.cyan, 0.2, 1.6, head);
     else {
       const found = drawPath(best.current, story.maze.path, at('maze'), u >= T.path[0] ? remap(u, ...T.path) : 0, 0.08, head);
       orb(0, found, C.crimson, 0.22, 2.4, head);
     }
     orb(1, drawPath(qPath.current, story.cliff.q.path, at('cliff'), remap(u, ...T.qPath), 0.08, head), C.crimson, 0.22, 2.4, head);
-    orb(2, drawPath(sarsaPath.current, story.cliff.sarsa.path, at('cliff'), remap(u, ...T.sarsaPath), 0.08, head), C.blush, 0.22, 1.6, head);
+    orb(2, drawPath(sarsaPath.current, story.cliff.sarsa.path, at('cliff'), remap(u, ...T.sarsaPath), 0.08, head), C.violet, 0.22, 1.6, head);
 
     // A hundred agents on the ice, all following the same plan.
     const t = crowdTime(u, story);
@@ -356,7 +359,7 @@ function Director({ story, scroll, register }: Props) {
       p.z += (hash(j * 2 + 7) - 0.5) * 0.55;
       const done = t >= n - 1;
       if (done && run.fate === 'hole') p.y -= 0.35;
-      const color = !done ? C.crimson : run.fate === 'goal' ? C.gold : run.fate === 'hole' ? C.ash : C.mist;
+      const color = !done ? C.crimson : run.fate === 'goal' ? C.gold : run.fate === 'hole' ? C.cyan : C.mist;
       orb(3 + j, crowdOn, color, 0.09, done && run.fate !== 'goal' ? 0.7 : 2.2, p);
     });
     orbs.current.instanceMatrix.needsUpdate = true;
@@ -388,7 +391,7 @@ function Director({ story, scroll, register }: Props) {
       </instancedMesh>
       <instancedMesh ref={wander} frustumCulled={false} args={[undefined, undefined, story.maze.wander.length]}>
         <boxGeometry args={[1, 1, 1]} />
-        <meshBasicMaterial ref={wanderMat} color={[0.8, 0.95, 1.3]} toneMapped={false} transparent />
+        <meshBasicMaterial ref={wanderMat} color={[0.3, 1.3, 1.6]} toneMapped={false} transparent />
       </instancedMesh>
       <instancedMesh ref={best} frustumCulled={false} args={[undefined, undefined, story.maze.path.length]}>
         <boxGeometry args={[1, 1, 1]} />
@@ -400,7 +403,7 @@ function Director({ story, scroll, register }: Props) {
       </instancedMesh>
       <instancedMesh ref={sarsaPath} frustumCulled={false} args={[undefined, undefined, story.cliff.sarsa.path.length]}>
         <boxGeometry args={[1, 1, 1]} />
-        <meshBasicMaterial color={[1.9, 1.45, 1.5]} toneMapped={false} />
+        <meshBasicMaterial color={[1.1, 0.55, 2.4]} toneMapped={false} />
       </instancedMesh>
 
       {(['maze', 'cliff', 'lake'] as const).flatMap((w) =>
@@ -417,7 +420,7 @@ function Director({ story, scroll, register }: Props) {
       {marks('lake', 'H').map((c) => (
         <mesh key={`h${c.s}`} position={[c.x, 0.05, c.z]} rotation={[-Math.PI / 2, 0, 0]}>
           <torusGeometry args={[0.3, 0.03, 10, 40]} />
-          <meshBasicMaterial color={[0.9, 1.1, 1.6]} toneMapped={false} />
+          <meshBasicMaterial color={[0.3, 1.4, 1.7]} toneMapped={false} />
         </mesh>
       ))}
     </group>

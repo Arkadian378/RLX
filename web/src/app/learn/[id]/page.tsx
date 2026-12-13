@@ -53,7 +53,7 @@ export default async function AlgorithmPage({ params }: PageProps<'/learn/[id]'>
 
       <header className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-end">
         <div>
-          <p className="font-mono text-xs text-ember">{info.reference}</p>
+          <p className="font-mono text-xs text-cyan">{info.reference}</p>
           <h1 className="font-display tracking-[-0.02em] mt-2 text-4xl font-bold text-crimson md:text-6xl">{info.name}</h1>
           <p className="mt-5 max-w-xl text-lg text-bone/80">{info.summary}</p>
         </div>
@@ -69,7 +69,7 @@ export default async function AlgorithmPage({ params }: PageProps<'/learn/[id]'>
             <Markdown source={text} />
           ) : (
             <div className="panel flex items-start gap-4 border-dashed p-6">
-              <PenLine className="mt-0.5 shrink-0 text-ash" size={18} aria-hidden />
+              <PenLine className="mt-0.5 shrink-0 text-cyan" size={18} aria-hidden />
               <div>
                 <p className="font-semibold text-white">The explanation is being written.</p>
                 <p className="mt-1 text-sm text-mist">Meanwhile the lab below is fully working: train the agent, move the sliders, and point at a cell to read what it believes.</p>
@@ -89,7 +89,7 @@ export default async function AlgorithmPage({ params }: PageProps<'/learn/[id]'>
       </section>
 
       <section className="mt-16">
-        <p className="eyebrow text-rose">Lab</p>
+        <p className="eyebrow text-violet">Lab</p>
         <h2 className="mt-2 mb-6 text-2xl font-semibold text-crimson">Try it</h2>
         {info.kind === 'bandit' ? <BanditLab /> : <Lab algorithm={info.id} />}
       </section>

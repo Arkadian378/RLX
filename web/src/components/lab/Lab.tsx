@@ -28,7 +28,7 @@ const GridView3D = dynamic(() => import('./GridView3D'), {
 const GRID_ALGOS = [RANDOM_BASELINE, ...ALGORITHMS.filter((a) => a.kind !== 'bandit')];
 const TILE_NAMES: Record<Tile, string> = { S: 'start', '.': 'floor', '#': 'wall', G: 'goal', H: 'hole', C: 'cliff' };
 
-const accentOf = (algoId: string, rival: boolean): RGB => (algoId === 'random' ? C.ash : rival ? C.blush : C.crimson);
+const accentOf = (algoId: string, rival: boolean): RGB => (algoId === 'random' ? C.cyan : rival ? C.violet : C.crimson);
 
 interface LabProps {
   /** Fix the main algorithm (an algorithm's card). Free when omitted (/lab). */
@@ -279,7 +279,7 @@ function PaneHud({ engine, index }: { engine: LabEngine; index: number }) {
       {score ? (
         <div className="flex gap-3 font-mono text-xs">
           <span className="text-gold">{score.goal} reached the goal</span>
-          {engine.world.layout.join('').includes('H') && <span className="text-ember">{score.fell} fell in</span>}
+          {engine.world.layout.join('').includes('H') && <span className="text-cyan">{score.fell} fell in</span>}
           {score.finished === score.n && <span className="text-mist">{score.out} ran out of steps</span>}
           {score.meanReturn !== null && <span className="text-bone/80">mean return {fmt(score.meanReturn)}</span>}
         </div>

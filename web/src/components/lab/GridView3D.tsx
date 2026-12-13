@@ -65,7 +65,7 @@ export default function GridView3D(props: Props) {
 
 function Floor({ span }: { span: number }) {
   return (
-    <gridHelper args={[span * 3, span * 3, '#2E0A13', '#140409']} position={[0, -0.02, 0]} />
+    <gridHelper args={[span * 3, span * 3, '#2A1446', '#110A1E']} position={[0, -0.02, 0]} />
   );
 }
 
@@ -135,12 +135,12 @@ function World({ engine, index, options, accent, brush, onHover }: Props) {
       const t = env.tile(s);
       let target = BASE;
       let side: RGB = C.tile;
-      let top: RGB = [30, 9, 15];
+      let top: RGB = [24, 12, 32];
       let glow = 1;
       if (t === '#') {
         target = WALL;
-        side = [26, 7, 12];
-        top = [78, 16, 34];
+        side = [20, 10, 32];
+        top = [66, 30, 104];
         glow = 0.9;
       } else if (t === 'H') {
         target = 0.03;
@@ -151,8 +151,8 @@ function World({ engine, index, options, accent, brush, onHover }: Props) {
         top = [120, 90, 20];
       } else if (t === 'C') {
         target = 0.05;
-        side = [22, 24, 32];
-        top = [72, 82, 106];
+        side = [8, 22, 28];
+        top = [26, 72, 84];
         glow = 0.8;
       } else if (showValues && pane.trainer.count > 0) {
         target = BASE + RISE * vs.height(V[s]);
@@ -210,7 +210,7 @@ function World({ engine, index, options, accent, brush, onHover }: Props) {
       const y = heightAt(m.row, m.col) + size + (m.fate === 'hole' ? -0.25 : 0.02);
       _m.compose(_p.set(x, y, z), _q.identity(), _s.set(size, size, size));
       orbs.current.setMatrixAt(i, _m);
-      const color = m.fate === 'goal' ? C.gold : m.fate === 'hole' ? C.ash : accent;
+      const color = m.fate === 'goal' ? C.gold : m.fate === 'hole' ? C.cyan : accent;
       orbs.current.setColorAt(i, toColor(color, m.fate === 'hole' ? 0.6 : 2.2));
     }
     orbs.current.instanceMatrix.needsUpdate = true;
@@ -278,7 +278,7 @@ function World({ engine, index, options, accent, brush, onHover }: Props) {
         return (
           <mesh key={s} position={[x, 0.06, z]} rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}>
             <torusGeometry args={[0.3, 0.035, 10, 40]} />
-            <meshBasicMaterial color={[0.9, 1.1, 1.6]} toneMapped={false} />
+            <meshBasicMaterial color={[0.3, 1.4, 1.7]} toneMapped={false} />
           </mesh>
         );
       })}
@@ -308,7 +308,7 @@ function Goal({ position }: { position: [number, number, number] }) {
   );
 }
 
-/** A blush frame on the start tile, riding on its current height. */
+/** A frame on the start tile, riding on its current height. */
 function StartRing({ position, heights, state }: { position: readonly [number, number]; heights: React.RefObject<Float32Array | null>; state: number }) {
   const ref = useRef<THREE.Mesh>(null);
   useFrame(() => {

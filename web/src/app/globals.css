@@ -1,24 +1,25 @@
 @import "tailwindcss";
 
 /*
- * Crimson on black: a pure black ground, crimson as the voice of the site
- * (headings, links, controls), warm off-white for reading. A few accents
- * carry meaning in the data: ember for what is best, wine for what is worst,
- * cold ash for what is negative or random, gold for the goal.
+ * Crimson on black, with the portfolio's neon as its second voice. Crimson
+ * leads (headings, links, controls); violet and cyan answer it; off-white is
+ * for reading. In the data: values climb from deep violet (wine) through
+ * crimson to ember, cyan is cold (negative, random, ice, holes), violet is
+ * the rival, gold is the goal.
  */
 @theme {
   --color-ink: #000000;
-  --color-panel: #070707;
-  --color-line: #2A1016;
+  --color-panel: #07060C;
+  --color-line: #2A1022;
   --color-crimson: #DC143C;
   --color-rose: #FF4D6D;
-  --color-ember: #FF7A45;
-  --color-wine: #4A0A1A;
-  --color-blush: #F6D7DC;
-  --color-bone: #EDE4E6;
-  --color-gold: #F2B544;
-  --color-ash: #8E9AB5;
-  --color-mist: #A39497;
+  --color-ember: #FF8A3D;
+  --color-wine: #46188C;
+  --color-violet: #A970FF;
+  --color-bone: #ECE6F0;
+  --color-gold: #F5C542;
+  --color-cyan: #3FE6F2;
+  --color-mist: #9C98A8;
 
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-bricolage), var(--font-inter), ui-sans-serif, sans-serif;
@@ -41,7 +42,7 @@ html {
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: #DC143C55 transparent;
+  scrollbar-color: #A970FF55 transparent;
 }
 
 :focus-visible {
@@ -49,10 +50,10 @@ html {
   outline-offset: 2px;
 }
 
-/* Panels: black glass with a crimson edge. */
+/* Panels: black glass with a faint violet tint. */
 .panel {
-  background: linear-gradient(180deg, rgba(10, 3, 5, 0.9), rgba(0, 0, 0, 0.9));
-  border: 1px solid #2E0A13;
+  background: linear-gradient(180deg, rgba(12, 6, 18, 0.9), rgba(0, 0, 0, 0.9));
+  border: 1px solid #2A1022;
   border-radius: 14px;
   backdrop-filter: blur(10px);
 }
@@ -60,6 +61,14 @@ html {
 .glow-crimson {
   text-shadow: 0 0 22px rgba(220, 20, 60, 0.55);
 }
+/* Crimson melting into the portfolio's magenta and violet: for one word, not a paragraph. */
+.text-neon {
+  background: linear-gradient(90deg, #DC143C 0%, #FF0055 45%, #A970FF 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
 .glow-ember {
   text-shadow: 0 0 18px rgba(255, 106, 61, 0.5);
 }
@@ -94,7 +103,7 @@ input[type='range'].slider {
   width: 100%;
   height: 4px;
   border-radius: 4px;
-  background: linear-gradient(90deg, #DC143C var(--fill, 50%), #2E0A13 var(--fill, 50%));
+  background: linear-gradient(90deg, #DC143C var(--fill, 50%), #2A1022 var(--fill, 50%));
   cursor: pointer;
 }
 input[type='range'].slider::-webkit-slider-thumb {
@@ -154,14 +163,14 @@ input[type='range'].slider::-moz-range-thumb {
 .prose-rl code {
   font-family: var(--font-mono);
   font-size: 0.9em;
-  color: #FF4D6D;
-  background: rgba(220, 20, 60, 0.09);
+  color: #3FE6F2;
+  background: rgba(63, 230, 242, 0.08);
   padding: 0.1em 0.35em;
   border-radius: 4px;
 }
 .prose-rl pre {
   background: #070707;
-  border: 1px solid #2E0A13;
+  border: 1px solid #2A1022;
   border-radius: 10px;
   padding: 1rem;
   overflow-x: auto;
@@ -172,9 +181,9 @@ input[type='range'].slider::-moz-range-thumb {
   color: #E4D8DA;
 }
 .prose-rl blockquote {
-  border-left: 2px solid #DC143C;
+  border-left: 2px solid #A970FF;
   padding-left: 1rem;
-  color: #A39497;
+  color: #9C98A8;
 }
 .prose-rl .katex-display {
   overflow-x: auto;

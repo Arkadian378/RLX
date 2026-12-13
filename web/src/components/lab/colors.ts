@@ -2,27 +2,28 @@
  * Colours shared by the 2D and 3D views, so both tell the same story.
  *
  * Values are coloured relative to the others on the grid:
- *  - when some are negative and some positive, cold ash is bad, crimson is
+ *  - when some are negative and some positive, cold cyan is bad, crimson is
  *    good, and 0 is dark (each side scaled by the largest magnitude);
- *  - when all have the same sign, the range is stretched from wine (worst)
- *    through crimson to ember (best), so differences stay visible even if
+ *  - when all have the same sign, the range is stretched from deep violet
+ *    (worst) through crimson to ember (best), so differences stay visible even if
  *    every value is small.
  */
 export type RGB = [number, number, number];
 
 export const C = {
   ink: [0, 0, 0] as RGB,
-  tile: [22, 6, 11] as RGB,
-  wall: [52, 12, 24] as RGB,
+  tile: [16, 8, 20] as RGB,
+  wall: [44, 18, 52] as RGB,
   crimson: [220, 20, 60] as RGB,
-  ember: [255, 122, 69] as RGB,
-  wine: [74, 10, 26] as RGB,
-  gold: [242, 181, 68] as RGB,
-  blush: [246, 215, 220] as RGB,
-  /** The cold counterpart: negative values, the random baseline, ice and the cliff. */
-  ash: [126, 140, 168] as RGB,
+  ember: [255, 138, 61] as RGB,
+  wine: [70, 24, 140] as RGB,
+  gold: [245, 197, 66] as RGB,
+  /** The second voice, from the portfolio: the rival learner. */
+  violet: [169, 112, 255] as RGB,
+  /** The cold counterpart: negative values, the random baseline, ice, holes and the cliff. */
+  cyan: [63, 230, 242] as RGB,
   white: [248, 238, 240] as RGB,
-  mist: [163, 148, 151] as RGB,
+  mist: [156, 152, 168] as RGB,
 };
 
 export const css = ([r, g, b]: RGB, a = 1) => `rgba(${r | 0}, ${g | 0}, ${b | 0}, ${a})`;
@@ -64,7 +65,7 @@ export function valueScale(values: ArrayLike<number>, include: (s: number) => bo
     const x = t(v);
     if (x === 0) return C.tile;
     if (mixed) {
-      if (x < 0) return mix(C.tile, C.ash, Math.min(1, -x) * 0.85);
+      if (x < 0) return mix(C.tile, C.cyan, Math.min(1, -x) * 0.85);
       return x < 0.55 ? mix(C.tile, C.crimson, x / 0.55) : mix(C.crimson, C.ember, (x - 0.55) / 0.45);
     }
     // wine -> crimson -> ember

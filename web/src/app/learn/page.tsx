@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 export default function LearnPage() {
   return (
     <div className="mx-auto max-w-7xl px-5 py-16">
-      <p className="eyebrow text-rose">Learn</p>
+      <p className="eyebrow text-violet">Learn</p>
       <h1 className="font-display tracking-[-0.02em] mt-3 text-4xl font-bold text-crimson md:text-5xl">The path through reinforcement learning</h1>
       <p className="mt-5 max-w-2xl text-lg text-mist">
         Follow it in order or jump to what you need. Each card has the update rule, an explanation, and a lab where the algorithm runs while you read.
@@ -34,7 +34,7 @@ export default function LearnPage() {
               </p>
               <h2 className={`mt-1 text-2xl font-semibold ${f.soon ? 'text-mist' : 'text-crimson'}`}>{f.label}</h2>
               {f.soon ? (
-                <p className="eyebrow mt-3 text-ash">coming soon</p>
+                <p className="eyebrow mt-3 text-cyan">coming soon</p>
               ) : (
                 <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                   {algos.map((a) => (

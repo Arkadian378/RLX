@@ -26,7 +26,7 @@ export default function Home() {
                   {f.label}
                 </h3>
                 {f.soon ? (
-                  <p className="mt-4 text-sm text-ash">Coming soon</p>
+                  <p className="mt-4 text-sm text-cyan">Coming soon</p>
                 ) : (
                   <ul className="mt-4 space-y-1.5">
                     {algos.map((a) => (

@@ -52,7 +52,7 @@ const BEATS: Beat[] = [
     render: () => (
       <>
         <h1 className="font-display text-[clamp(3rem,8.4vw,7.6rem)] font-extrabold leading-[0.95] tracking-[-0.04em] text-crimson">
-          Watch an agent learn.
+          Watch an agent <span className="text-neon">learn.</span>
         </h1>
         <p className={body}>Every algorithm on this site runs live in your browser. Scroll, and watch one go from lost to optimal.</p>
         <div className="mt-10 flex flex-wrap items-center gap-6 text-sm font-medium">
@@ -156,7 +156,7 @@ const BEATS: Beat[] = [
     b: 9.25,
     render: (s) => (
       <>
-        <Swatch color={C.blush} label={`SARSA, return ${s?.cliff.sarsa.ret ?? '…'}`} />
+        <Swatch color={C.violet} label={`SARSA, return ${s?.cliff.sarsa.ret ?? '…'}`} />
         <h2 className={h2}>SARSA learns from the moves it really makes.</h2>
         <p className={body}>Random ones included. One slip by the edge costs 100, so it takes the long way, along the far side.</p>
       </>
@@ -184,7 +184,7 @@ const BEATS: Beat[] = [
             [
               ['goal', C.gold, 'reached the goal'],
               ['walking', C.crimson, 'still on the ice'],
-              ['hole', C.ash, 'fell through'],
+              ['hole', C.cyan, 'fell through'],
               ['stopped', C.mist, 'ran out of steps'],
             ] as const
           ).map(([key, color, label]) => (
@@ -215,7 +215,7 @@ const BEATS: Beat[] = [
           >
             Start learning <ArrowRight size={16} aria-hidden />
           </Link>
-          <Link href="/lab" className="rounded-full border border-blush/30 bg-ink/50 px-6 py-3 font-semibold text-white backdrop-blur transition hover:border-blush/70">
+          <Link href="/lab" className="rounded-full border border-violet/30 bg-ink/50 px-6 py-3 font-semibold text-white backdrop-blur transition hover:border-violet/70">
             Open the lab
           </Link>
         </div>

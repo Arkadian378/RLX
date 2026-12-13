@@ -97,7 +97,7 @@ const BEATS: Beat[] = [
       <>
         <h2 className={h2}>Value Iteration asks every square: how good is it to stand here?</h2>
         <p className={body}>It answers from the squares next door: the best one, discounted once.</p>
-        <div className="mt-6 text-xl text-rose">
+        <div className="mt-6 text-xl text-white">
           <Tex math="V(s) \leftarrow \max_a \big[\, r + \gamma\, V(s') \,\big]" />
         </div>
       </>
@@ -111,7 +111,7 @@ const BEATS: Beat[] = [
         <h2 className={h2}>Value flows back from the goal, one sweep at a time.</h2>
         <p className={body}>Each tile rises with its value. Scroll back up and the sweeps run backwards.</p>
         <p className="mt-6 font-mono text-sm text-bone/70">
-          sweep <span data-counter="sweep" className="text-2xl font-semibold text-rose tabular-nums">0</span> of {s ? s.maze.sweeps.length - 1 : '…'}
+          sweep <span data-counter="sweep" className="text-2xl font-semibold text-white tabular-nums">0</span> of {s ? s.maze.sweeps.length - 1 : '…'}
         </p>
       </>
     ),
@@ -190,7 +190,7 @@ const BEATS: Beat[] = [
           ).map(([key, color, label]) => (
             <li key={key} className="flex items-baseline gap-2">
               <span className="h-2 w-2 shrink-0 translate-y-[-1px] rounded-full" style={{ background: css(color) }} />
-              <span data-counter={key} className="font-mono text-lg font-semibold text-rose tabular-nums">
+              <span data-counter={key} className="font-mono text-lg font-semibold text-white tabular-nums">
                 0
               </span>
               {label}
@@ -215,7 +215,7 @@ const BEATS: Beat[] = [
           >
             Start learning <ArrowRight size={16} aria-hidden />
           </Link>
-          <Link href="/lab" className="rounded-full border border-blush/30 bg-ink/50 px-6 py-3 font-semibold text-rose backdrop-blur transition hover:border-blush/70">
+          <Link href="/lab" className="rounded-full border border-blush/30 bg-ink/50 px-6 py-3 font-semibold text-white backdrop-blur transition hover:border-blush/70">
             Open the lab
           </Link>
         </div>

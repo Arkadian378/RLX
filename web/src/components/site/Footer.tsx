@@ -6,7 +6,7 @@ export default function Footer() {
     <footer className="border-t border-line/70">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-8 gap-y-3 px-5 py-8 font-mono text-xs text-mist">
         <span>
-          <span className="text-rose">RLX</span> · {SITE.tagline}
+          <span className="text-white">RLX</span> · {SITE.tagline}
         </span>
         <span>Every run on this site is computed live in your browser. Nothing is pre-recorded.</span>
         <span className="ml-auto flex gap-5">

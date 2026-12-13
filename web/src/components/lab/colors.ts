@@ -2,13 +2,11 @@
  * Colours shared by the 2D and 3D views, so both tell the same story.
  *
  * Values are coloured relative to the others on the grid:
- *  - when some are negative and some positive, dusty ash is bad, crimson is
+ *  - when some are negative and some positive, cold ash is bad, crimson is
  *    good, and 0 is dark (each side scaled by the largest magnitude);
  *  - when all have the same sign, the range is stretched from wine (worst)
  *    through crimson to ember (best), so differences stay visible even if
  *    every value is small.
- *
- * Every colour is a shade of crimson: they differ in lightness, not in hue.
  */
 export type RGB = [number, number, number];
 
@@ -17,14 +15,14 @@ export const C = {
   tile: [22, 6, 11] as RGB,
   wall: [52, 12, 24] as RGB,
   crimson: [220, 20, 60] as RGB,
-  ember: [255, 111, 138] as RGB,
+  ember: [255, 122, 69] as RGB,
   wine: [74, 10, 26] as RGB,
-  gold: [255, 176, 192] as RGB,
-  blush: [255, 128, 150] as RGB,
-  /** The dusty counterpart: negative values, the random baseline, ice and the cliff. */
-  ash: [160, 104, 116] as RGB,
-  white: [255, 196, 206] as RGB,
-  mist: [184, 90, 107] as RGB,
+  gold: [242, 181, 68] as RGB,
+  blush: [246, 215, 220] as RGB,
+  /** The cold counterpart: negative values, the random baseline, ice and the cliff. */
+  ash: [126, 140, 168] as RGB,
+  white: [248, 238, 240] as RGB,
+  mist: [163, 148, 151] as RGB,
 };
 
 export const css = ([r, g, b]: RGB, a = 1) => `rgba(${r | 0}, ${g | 0}, ${b | 0}, ${a})`;

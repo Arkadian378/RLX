@@ -1,25 +1,24 @@
 @import "tailwindcss";
 
 /*
- * Crimson on black: a pure black ground and nothing but crimson on it.
- * Headings in true crimson, small type in a lighter crimson (rose) so it keeps
- * a 6:1 contrast, body text in a soft crimson. The data colours are shades of
- * the same red: ember (lighter) is best, wine (darker) is worst, ash (dusty)
- * is negative or random, gold (palest) is the goal.
+ * Crimson on black: a pure black ground, crimson as the voice of the site
+ * (headings, links, controls), warm off-white for reading. A few accents
+ * carry meaning in the data: ember for what is best, wine for what is worst,
+ * cold ash for what is negative or random, gold for the goal.
  */
 @theme {
   --color-ink: #000000;
   --color-panel: #070707;
-  --color-line: #2E0A13;
+  --color-line: #2A1016;
   --color-crimson: #DC143C;
   --color-rose: #FF4D6D;
-  --color-ember: #FF6F8A;
+  --color-ember: #FF7A45;
   --color-wine: #4A0A1A;
-  --color-blush: #FF8096;
-  --color-bone: #E8798C;
-  --color-gold: #FFB0C0;
-  --color-ash: #A06874;
-  --color-mist: #B85A6B;
+  --color-blush: #F6D7DC;
+  --color-bone: #EDE4E6;
+  --color-gold: #F2B544;
+  --color-ash: #8E9AB5;
+  --color-mist: #A39497;
 
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-bricolage), var(--font-inter), ui-sans-serif, sans-serif;
@@ -118,7 +117,7 @@ input[type='range'].slider::-moz-range-thumb {
 
 /* Explanations written as Markdown. */
 .prose-rl {
-  color: #E8798C;
+  color: #E4D8DA;
   line-height: 1.75;
   font-size: 1.02rem;
   max-width: 72ch;
@@ -170,12 +169,12 @@ input[type='range'].slider::-moz-range-thumb {
 .prose-rl pre code {
   background: none;
   padding: 0;
-  color: #E8798C;
+  color: #E4D8DA;
 }
 .prose-rl blockquote {
   border-left: 2px solid #DC143C;
   padding-left: 1rem;
-  color: #B85A6B;
+  color: #A39497;
 }
 .prose-rl .katex-display {
   overflow-x: auto;

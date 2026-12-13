@@ -144,15 +144,15 @@ function World({ engine, index, options, accent, brush, onHover }: Props) {
         glow = 0.9;
       } else if (t === 'H') {
         target = 0.03;
-        side = [3, 1, 2];
-        top = [10, 3, 6];
+        side = [6, 6, 10];
+        top = [16, 18, 26];
       } else if (t === 'G') {
         target = BASE;
-        top = [150, 62, 82];
+        top = [120, 90, 20];
       } else if (t === 'C') {
         target = 0.05;
-        side = [22, 5, 10];
-        top = [66, 16, 30];
+        side = [22, 24, 32];
+        top = [72, 82, 106];
         glow = 0.8;
       } else if (showValues && pane.trainer.count > 0) {
         target = BASE + RISE * vs.height(V[s]);
@@ -260,7 +260,7 @@ function World({ engine, index, options, accent, brush, onHover }: Props) {
       </instancedMesh>
       <instancedMesh ref={arrows} args={[undefined, undefined, nStates * 4]} raycast={() => null}>
         <coneGeometry args={[0.09, 0.26, 10]} />
-        <meshBasicMaterial color={[1.7, 0.22, 0.4]} toneMapped={false} />
+        <meshBasicMaterial color={[1.6, 1.3, 1.35]} toneMapped={false} />
       </instancedMesh>
       <instancedMesh ref={orbs} args={[undefined, undefined, 100]} raycast={() => null}>
         <sphereGeometry args={[1, 20, 14]} />
@@ -278,7 +278,7 @@ function World({ engine, index, options, accent, brush, onHover }: Props) {
         return (
           <mesh key={s} position={[x, 0.06, z]} rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}>
             <torusGeometry args={[0.3, 0.035, 10, 40]} />
-            <meshBasicMaterial color={[0.75, 0.22, 0.32]} toneMapped={false} />
+            <meshBasicMaterial color={[0.9, 1.1, 1.6]} toneMapped={false} />
           </mesh>
         );
       })}
@@ -287,7 +287,7 @@ function World({ engine, index, options, accent, brush, onHover }: Props) {
   );
 }
 
-/** The goal: a pale beacon above every tile, with a beam down to its cell. */
+/** The goal: a gold beacon above every tile, with a beam down to its cell. */
 function Goal({ position }: { position: [number, number, number] }) {
   const ref = useRef<THREE.Mesh>(null);
   useFrame(({ clock }) => {
@@ -298,11 +298,11 @@ function Goal({ position }: { position: [number, number, number] }) {
     <group raycast={() => null}>
       <mesh ref={ref} position={position} raycast={() => null}>
         <octahedronGeometry args={[0.24]} />
-        <meshBasicMaterial color={[2.6, 0.55, 0.85]} toneMapped={false} />
+        <meshBasicMaterial color={[2.4, 1.7, 0.45]} toneMapped={false} />
       </mesh>
       <mesh position={[x, y / 2, z]} raycast={() => null}>
         <cylinderGeometry args={[0.025, 0.025, y, 8]} />
-        <meshBasicMaterial color={[1.5, 0.14, 0.3]} toneMapped={false} transparent opacity={0.55} />
+        <meshBasicMaterial color={[1.6, 1.1, 0.3]} toneMapped={false} transparent opacity={0.55} />
       </mesh>
     </group>
   );

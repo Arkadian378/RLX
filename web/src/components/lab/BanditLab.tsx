@@ -162,7 +162,7 @@ export default function BanditLab() {
           <Shuffle size={14} /> New machines
         </button>
         <span className="ml-auto font-mono text-xs text-mist">
-          pull <span className="text-rose">{r.t}</span> / 1000
+          pull <span className="text-white">{r.t}</span> / 1000
         </span>
       </div>
 
@@ -178,7 +178,7 @@ export default function BanditLab() {
                   {k.name}
                 </span>
                 <span className="font-mono text-xs text-mist">
-                  mean reward <span className="text-rose">{r.t ? fmt(total / r.t) : '–'}</span>
+                  mean reward <span className="text-white">{r.t ? fmt(total / r.t) : '–'}</span>
                 </span>
               </div>
               <Arms qStar={r.bandit.qStar} agent={agent} probs={probs} color={k.color} lo={lo} hi={hi} best={r.bandit.optimalArm} />

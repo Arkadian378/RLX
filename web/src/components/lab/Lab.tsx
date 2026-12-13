@@ -101,11 +101,11 @@ export default function Lab({ algorithm, env }: LabProps) {
                 <div className="flex items-center gap-2">
                   <span className="h-2.5 w-2.5 rounded-full" style={{ background: `rgb(${accentOf(pane.info.id, !isMain).join(',')})`, boxShadow: '0 0 8px currentColor' }} />
                   {fixed ? (
-                    <span className="font-semibold text-rose">{pane.info.name}</span>
+                    <span className="font-semibold text-white">{pane.info.name}</span>
                   ) : (
                     <select
                       aria-label={isMain ? 'Algorithm' : 'Compared algorithm'}
-                      className="w-full rounded-md border border-line bg-panel px-2 py-1.5 text-sm text-rose"
+                      className="w-full rounded-md border border-line bg-panel px-2 py-1.5 text-sm text-white"
                       value={pane.info.id}
                       onChange={(e) => engine.setAlgorithm(i, e.target.value)}
                     >
@@ -286,17 +286,17 @@ function PaneHud({ engine, index }: { engine: LabEngine; index: number }) {
       ) : (
         <div className="flex gap-4 font-mono text-xs text-mist">
           <span>
-            <span className="text-rose">{tr.count}</span> {pane.info.unit}
+            <span className="text-white">{tr.count}</span> {pane.info.unit}
             {tr.count === 1 ? '' : 's'}
           </span>
           {tr.planning && tr.count > 0 && (
             <span>
-              max |ΔV| <span className="text-rose">{tr.delta.toExponential(1)}</span>
+              max |ΔV| <span className="text-white">{tr.delta.toExponential(1)}</span>
             </span>
           )}
           {last !== undefined && (
             <span>
-              {tr.planning ? 'greedy return' : 'last return'} <span className="text-rose">{fmt(last)}</span>
+              {tr.planning ? 'greedy return' : 'last return'} <span className="text-white">{fmt(last)}</span>
             </span>
           )}
         </div>
@@ -319,7 +319,7 @@ function Readout({ engine, index, state }: { engine: LabEngine; index: number; s
   return (
     <div className="flex flex-wrap gap-x-4 gap-y-1 px-4 py-2.5 font-mono text-[11px] text-mist">
       <span>
-        cell ({r}, {c}) · <span className="text-rose">{TILE_NAMES[tile]}</span>
+        cell ({r}, {c}) · <span className="text-white">{TILE_NAMES[tile]}</span>
       </span>
       <span>
         V = <span className="text-rose">{fmt(agent.values()[state])}</span>
@@ -328,7 +328,7 @@ function Readout({ engine, index, state }: { engine: LabEngine; index: number; s
         <span>
           Q = {ACTIONS.map((a, i) => (
             <span key={a} className="mr-1.5">
-              {a[0]}:<span className="text-rose">{fmt(q[i])}</span>
+              {a[0]}:<span className="text-white">{fmt(q[i])}</span>
             </span>
           ))}
         </span>
@@ -336,7 +336,7 @@ function Readout({ engine, index, state }: { engine: LabEngine; index: number; s
       <span>
         π = {ACTIONS.map((a, i) => (
           <span key={a} className="mr-1.5">
-            {a[0]}:<span className="text-rose">{pi[i].toFixed(2)}</span>
+            {a[0]}:<span className="text-white">{pi[i].toFixed(2)}</span>
           </span>
         ))}
       </span>
@@ -378,7 +378,7 @@ function NumberField({ label, value, onChange, min, max, step = 1 }: { label: st
       <span className="block text-mist">{label}</span>
       <input
         type="number"
-        className="w-full rounded border border-line bg-panel px-2 py-1 text-rose"
+        className="w-full rounded border border-line bg-panel px-2 py-1 text-white"
         value={value}
         min={min}
         max={max}

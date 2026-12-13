@@ -252,26 +252,26 @@ function Director({ story, scroll, register }: Props) {
         side = [18, 5, 9];
         top = [48, 12, 23];
       } else if (tile === 'G') {
-        top = [150, 62, 82];
+        top = [130, 92, 24];
       } else if (tile === 'C') {
         target = 0.04;
-        side = [22, 5, 10];
-        top = [66, 16, 30];
+        side = [22, 24, 32];
+        top = [72, 82, 106];
         glow = 0.85;
       } else if (tile === 'H') {
         target = 0.02;
-        side = [3, 1, 2];
-        top = [10, 3, 6];
+        side = [6, 6, 10];
+        top = [16, 18, 26];
       } else if (world === 'maze' && showValues) {
         const v = lerp(Va[s], Vb[s], frac) / mazeMax;
         target = BASE + RISE * v;
         top = ramp(v);
         side = mix(C.ink, top, 0.35);
       } else if (world === 'lake') {
-        // Ice: dark crimson, a little higher (and lighter) where the plan expects to do well.
+        // Ice: cold, a little higher (and lighter) where the plan expects to do well.
         const v = story.lake.V[s] / lakeMax;
         target = BASE + 0.5 * v;
-        top = mix([20, 5, 10], [112, 22, 46], 0.25 + 0.45 * v);
+        top = mix([18, 20, 28], C.ash, 0.1 + 0.3 * v);
         side = mix(C.ink, top, 0.4);
       }
       const y = h[i] + (target - h[i]) * ease;
@@ -339,7 +339,7 @@ function Director({ story, scroll, register }: Props) {
       orb(0, found, C.crimson, 0.22, 2.4, head);
     }
     orb(1, drawPath(qPath.current, story.cliff.q.path, at('cliff'), remap(u, ...T.qPath), 0.08, head), C.crimson, 0.22, 2.4, head);
-    orb(2, drawPath(sarsaPath.current, story.cliff.sarsa.path, at('cliff'), remap(u, ...T.sarsaPath), 0.08, head), C.blush, 0.22, 1.25, head);
+    orb(2, drawPath(sarsaPath.current, story.cliff.sarsa.path, at('cliff'), remap(u, ...T.sarsaPath), 0.08, head), C.blush, 0.22, 1.6, head);
 
     // A hundred agents on the ice, all following the same plan.
     const t = crowdTime(u, story);
@@ -380,7 +380,7 @@ function Director({ story, scroll, register }: Props) {
       </instancedMesh>
       <instancedMesh ref={arrows} frustumCulled={false} args={[undefined, undefined, story.maze.env.nStates * 4]}>
         <coneGeometry args={[0.09, 0.26, 10]} />
-        <meshBasicMaterial color={[1.7, 0.22, 0.4]} toneMapped={false} />
+        <meshBasicMaterial color={[1.6, 1.3, 1.35]} toneMapped={false} />
       </instancedMesh>
       <instancedMesh ref={orbs} frustumCulled={false} args={[undefined, undefined, 3 + story.lake.runs.length]}>
         <sphereGeometry args={[1, 20, 14]} />
@@ -388,7 +388,7 @@ function Director({ story, scroll, register }: Props) {
       </instancedMesh>
       <instancedMesh ref={wander} frustumCulled={false} args={[undefined, undefined, story.maze.wander.length]}>
         <boxGeometry args={[1, 1, 1]} />
-        <meshBasicMaterial ref={wanderMat} color={[0.85, 0.35, 0.45]} toneMapped={false} transparent />
+        <meshBasicMaterial ref={wanderMat} color={[0.8, 0.95, 1.3]} toneMapped={false} transparent />
       </instancedMesh>
       <instancedMesh ref={best} frustumCulled={false} args={[undefined, undefined, story.maze.path.length]}>
         <boxGeometry args={[1, 1, 1]} />
@@ -400,7 +400,7 @@ function Director({ story, scroll, register }: Props) {
       </instancedMesh>
       <instancedMesh ref={sarsaPath} frustumCulled={false} args={[undefined, undefined, story.cliff.sarsa.path.length]}>
         <boxGeometry args={[1, 1, 1]} />
-        <meshBasicMaterial color={[1.5, 0.32, 0.5]} toneMapped={false} />
+        <meshBasicMaterial color={[1.9, 1.45, 1.5]} toneMapped={false} />
       </instancedMesh>
 
       {(['maze', 'cliff', 'lake'] as const).flatMap((w) =>
@@ -417,25 +417,25 @@ function Director({ story, scroll, register }: Props) {
       {marks('lake', 'H').map((c) => (
         <mesh key={`h${c.s}`} position={[c.x, 0.05, c.z]} rotation={[-Math.PI / 2, 0, 0]}>
           <torusGeometry args={[0.3, 0.03, 10, 40]} />
-          <meshBasicMaterial color={[0.75, 0.22, 0.32]} toneMapped={false} />
+          <meshBasicMaterial color={[0.9, 1.1, 1.6]} toneMapped={false} />
         </mesh>
       ))}
     </group>
   );
 }
 
-/** The goal: a pale diamond above the tiles, with a beam down to its cell. */
+/** The goal: a gold diamond above the tiles, with a beam down to its cell. */
 function Goal({ position }: { position: [number, number, number] }) {
   const [x, y, z] = position;
   return (
     <group>
       <mesh position={position} rotation={[0, Math.PI / 4, 0]}>
         <octahedronGeometry args={[0.24]} />
-        <meshBasicMaterial color={[2.6, 0.55, 0.85]} toneMapped={false} />
+        <meshBasicMaterial color={[2.4, 1.7, 0.45]} toneMapped={false} />
       </mesh>
       <mesh position={[x, y / 2, z]}>
         <cylinderGeometry args={[0.025, 0.025, y, 8]} />
-        <meshBasicMaterial color={[1.5, 0.14, 0.3]} toneMapped={false} transparent opacity={0.55} />
+        <meshBasicMaterial color={[1.6, 1.1, 0.3]} toneMapped={false} transparent opacity={0.55} />
       </mesh>
     </group>
   );

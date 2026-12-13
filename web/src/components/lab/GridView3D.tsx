@@ -39,11 +39,11 @@ export default function GridView3D(props: Props) {
         gl={{ antialias: true, powerPreference: 'high-performance' }}
         onPointerLeave={() => props.onHover(null)}
       >
-        <color attach="background" args={['#0B0406']} />
-        <fog attach="fog" args={['#0B0406', span * 1.6, span * 4]} />
+        <color attach="background" args={['#000000']} />
+        <fog attach="fog" args={['#000000', span * 1.6, span * 4]} />
         <ambientLight intensity={0.35} />
         <directionalLight position={[span, span * 2, span * 0.6]} intensity={1.4} />
-        <pointLight position={[-span, span, -span]} intensity={40} color="#E3173E" distance={span * 4} />
+        <pointLight position={[-span, span, -span]} intensity={40} color="#DC143C" distance={span * 4} />
         <World {...props} />
         <Floor span={span} />
         <OrbitControls
@@ -65,7 +65,7 @@ export default function GridView3D(props: Props) {
 
 function Floor({ span }: { span: number }) {
   return (
-    <gridHelper args={[span * 3, span * 3, '#2B141A', '#170A0E']} position={[0, -0.02, 0]} />
+    <gridHelper args={[span * 3, span * 3, '#2E0A13', '#140409']} position={[0, -0.02, 0]} />
   );
 }
 
@@ -102,7 +102,7 @@ function World({ engine, index, options, accent, brush, onHover }: Props) {
   const trail = useMemo(() => {
     const geom = new THREE.BufferGeometry();
     geom.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3 * 4000), 3));
-    const mat = new THREE.LineBasicMaterial({ color: new THREE.Color(1.7, 1.25, 1.3), toneMapped: false, transparent: true, opacity: 0.9 });
+    const mat = new THREE.LineBasicMaterial({ color: new THREE.Color(2.0, 0.22, 0.4), toneMapped: false, transparent: true, opacity: 0.9 });
     return new THREE.Line(geom, mat);
   }, []);
 
@@ -135,24 +135,24 @@ function World({ engine, index, options, accent, brush, onHover }: Props) {
       const t = env.tile(s);
       let target = BASE;
       let side: RGB = C.tile;
-      let top: RGB = [36, 18, 24];
+      let top: RGB = [30, 9, 15];
       let glow = 1;
       if (t === '#') {
         target = WALL;
-        side = [40, 20, 27];
-        top = [104, 30, 52];
+        side = [26, 7, 12];
+        top = [78, 16, 34];
         glow = 0.9;
       } else if (t === 'H') {
         target = 0.03;
-        side = [6, 6, 10];
-        top = [16, 18, 26];
+        side = [3, 1, 2];
+        top = [10, 3, 6];
       } else if (t === 'G') {
         target = BASE;
-        top = [120, 90, 20];
+        top = [150, 62, 82];
       } else if (t === 'C') {
         target = 0.05;
-        side = [22, 24, 32];
-        top = [72, 82, 106];
+        side = [22, 5, 10];
+        top = [66, 16, 30];
         glow = 0.8;
       } else if (showValues && pane.trainer.count > 0) {
         target = BASE + RISE * vs.height(V[s]);
@@ -260,7 +260,7 @@ function World({ engine, index, options, accent, brush, onHover }: Props) {
       </instancedMesh>
       <instancedMesh ref={arrows} args={[undefined, undefined, nStates * 4]} raycast={() => null}>
         <coneGeometry args={[0.09, 0.26, 10]} />
-        <meshBasicMaterial color={[1.4, 1.4, 1.5]} toneMapped={false} />
+        <meshBasicMaterial color={[1.7, 0.22, 0.4]} toneMapped={false} />
       </instancedMesh>
       <instancedMesh ref={orbs} args={[undefined, undefined, 100]} raycast={() => null}>
         <sphereGeometry args={[1, 20, 14]} />
@@ -278,7 +278,7 @@ function World({ engine, index, options, accent, brush, onHover }: Props) {
         return (
           <mesh key={s} position={[x, 0.06, z]} rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}>
             <torusGeometry args={[0.3, 0.035, 10, 40]} />
-            <meshBasicMaterial color={[1.0, 1.2, 1.7]} toneMapped={false} />
+            <meshBasicMaterial color={[0.75, 0.22, 0.32]} toneMapped={false} />
           </mesh>
         );
       })}
@@ -287,7 +287,7 @@ function World({ engine, index, options, accent, brush, onHover }: Props) {
   );
 }
 
-/** The goal: a gold beacon above every tile, with a beam down to its cell. */
+/** The goal: a pale beacon above every tile, with a beam down to its cell. */
 function Goal({ position }: { position: [number, number, number] }) {
   const ref = useRef<THREE.Mesh>(null);
   useFrame(({ clock }) => {
@@ -298,11 +298,11 @@ function Goal({ position }: { position: [number, number, number] }) {
     <group raycast={() => null}>
       <mesh ref={ref} position={position} raycast={() => null}>
         <octahedronGeometry args={[0.24]} />
-        <meshBasicMaterial color={[2.4, 1.8, 0.4]} toneMapped={false} />
+        <meshBasicMaterial color={[2.6, 0.55, 0.85]} toneMapped={false} />
       </mesh>
       <mesh position={[x, y / 2, z]} raycast={() => null}>
         <cylinderGeometry args={[0.025, 0.025, y, 8]} />
-        <meshBasicMaterial color={[1.6, 1.2, 0.3]} toneMapped={false} transparent opacity={0.55} />
+        <meshBasicMaterial color={[1.5, 0.14, 0.3]} toneMapped={false} transparent opacity={0.55} />
       </mesh>
     </group>
   );
@@ -317,7 +317,7 @@ function StartRing({ position, heights, state }: { position: readonly [number, n
   return (
     <mesh ref={ref} position={[position[0], BASE + 0.01, position[1]]} rotation={[-Math.PI / 2, 0, Math.PI / 4]} raycast={() => null}>
       <ringGeometry args={[0.55, 0.62, 4, 1]} />
-      <meshBasicMaterial color={[2, 1.6, 1.7]} toneMapped={false} />
+      <meshBasicMaterial color={[1.6, 0.18, 0.36]} toneMapped={false} />
     </mesh>
   );
 }

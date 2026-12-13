@@ -1,24 +1,25 @@
 @import "tailwindcss";
 
 /*
- * Crimson night: a warm black with a red undertone, crimson as the voice of
- * the site, ember for what is best, wine for what is worst, and one cold
- * colour (ash) for what is negative or random. Gold is kept for the goal.
+ * Crimson on black: a pure black ground and nothing but crimson on it.
+ * Headings in true crimson, small type in a lighter crimson (rose) so it keeps
+ * a 6:1 contrast, body text in a soft crimson. The data colours are shades of
+ * the same red: ember (lighter) is best, wine (darker) is worst, ash (dusty)
+ * is negative or random, gold (palest) is the goal.
  */
 @theme {
-  --color-ink: #0B0406;
-  --color-panel: #150A0E;
-  --color-line: #2B141A;
-  --color-crimson: #E3173E;
-  /* Crimson for text: lighter, so small type keeps a 6:1 contrast on ink. */
-  --color-rose: #FF5470;
-  --color-ember: #FF6A3D;
-  --color-wine: #5C0F24;
-  --color-blush: #F6D7DC;
-  --color-bone: #F1E6E8;
-  --color-gold: #F2B544;
-  --color-ash: #8E9AB5;
-  --color-mist: #A08C90;
+  --color-ink: #000000;
+  --color-panel: #070707;
+  --color-line: #2E0A13;
+  --color-crimson: #DC143C;
+  --color-rose: #FF4D6D;
+  --color-ember: #FF6F8A;
+  --color-wine: #4A0A1A;
+  --color-blush: #FF8096;
+  --color-bone: #E8798C;
+  --color-gold: #FFB0C0;
+  --color-ash: #A06874;
+  --color-mist: #B85A6B;
 
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-bricolage), var(--font-inter), ui-sans-serif, sans-serif;
@@ -27,7 +28,7 @@
 
 html,
 body {
-  background: #0B0406;
+  background: #000000;
 }
 
 html {
@@ -35,30 +36,30 @@ html {
 }
 
 ::selection {
-  background: #E3173E;
-  color: #fff;
+  background: #DC143C;
+  color: #000;
 }
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: #E3173E55 transparent;
+  scrollbar-color: #DC143C55 transparent;
 }
 
 :focus-visible {
-  outline: 2px solid #FF5470;
+  outline: 2px solid #FF4D6D;
   outline-offset: 2px;
 }
 
-/* Panels: a faint wine glass over the dark. */
+/* Panels: black glass with a crimson edge. */
 .panel {
-  background: linear-gradient(180deg, rgba(26, 12, 17, 0.88), rgba(14, 6, 9, 0.88));
-  border: 1px solid #2B141A;
+  background: linear-gradient(180deg, rgba(10, 3, 5, 0.9), rgba(0, 0, 0, 0.9));
+  border: 1px solid #2E0A13;
   border-radius: 14px;
   backdrop-filter: blur(10px);
 }
 
 .glow-crimson {
-  text-shadow: 0 0 22px rgba(227, 23, 62, 0.55);
+  text-shadow: 0 0 22px rgba(220, 20, 60, 0.55);
 }
 .glow-ember {
   text-shadow: 0 0 18px rgba(255, 106, 61, 0.5);
@@ -94,7 +95,7 @@ input[type='range'].slider {
   width: 100%;
   height: 4px;
   border-radius: 4px;
-  background: linear-gradient(90deg, #E3173E var(--fill, 50%), #2B141A var(--fill, 50%));
+  background: linear-gradient(90deg, #DC143C var(--fill, 50%), #2E0A13 var(--fill, 50%));
   cursor: pointer;
 }
 input[type='range'].slider::-webkit-slider-thumb {
@@ -102,28 +103,28 @@ input[type='range'].slider::-webkit-slider-thumb {
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  background: #0B0406;
-  border: 2px solid #FF5470;
-  box-shadow: 0 0 10px #E3173E;
+  background: #000000;
+  border: 2px solid #FF4D6D;
+  box-shadow: 0 0 10px #DC143C;
 }
 input[type='range'].slider::-moz-range-thumb {
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  background: #0B0406;
-  border: 2px solid #FF5470;
-  box-shadow: 0 0 10px #E3173E;
+  background: #000000;
+  border: 2px solid #FF4D6D;
+  box-shadow: 0 0 10px #DC143C;
 }
 
 /* Explanations written as Markdown. */
 .prose-rl {
-  color: #E2D3D6;
+  color: #E8798C;
   line-height: 1.75;
   font-size: 1.02rem;
   max-width: 72ch;
 }
 .prose-rl h2 {
-  color: #fff;
+  color: #DC143C;
   font-family: var(--font-display);
   font-size: 1.6rem;
   font-weight: 700;
@@ -131,7 +132,7 @@ input[type='range'].slider::-moz-range-thumb {
   margin: 2.4rem 0 0.9rem;
 }
 .prose-rl h3 {
-  color: #fff;
+  color: #DC143C;
   font-size: 1.15rem;
   font-weight: 600;
   margin: 1.8rem 0 0.6rem;
@@ -140,7 +141,7 @@ input[type='range'].slider::-moz-range-thumb {
   margin: 0.9rem 0;
 }
 .prose-rl a {
-  color: #FF5470;
+  color: #FF4D6D;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -154,14 +155,14 @@ input[type='range'].slider::-moz-range-thumb {
 .prose-rl code {
   font-family: var(--font-mono);
   font-size: 0.9em;
-  color: #FF8A9C;
-  background: rgba(227, 23, 62, 0.09);
+  color: #FF4D6D;
+  background: rgba(220, 20, 60, 0.09);
   padding: 0.1em 0.35em;
   border-radius: 4px;
 }
 .prose-rl pre {
-  background: #150A0E;
-  border: 1px solid #2B141A;
+  background: #070707;
+  border: 1px solid #2E0A13;
   border-radius: 10px;
   padding: 1rem;
   overflow-x: auto;
@@ -169,12 +170,12 @@ input[type='range'].slider::-moz-range-thumb {
 .prose-rl pre code {
   background: none;
   padding: 0;
-  color: #E2D3D6;
+  color: #E8798C;
 }
 .prose-rl blockquote {
-  border-left: 2px solid #E3173E;
+  border-left: 2px solid #DC143C;
   padding-left: 1rem;
-  color: #C4AEB3;
+  color: #B85A6B;
 }
 .prose-rl .katex-display {
   overflow-x: auto;

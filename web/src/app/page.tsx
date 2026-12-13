@@ -9,7 +9,7 @@ export default function Home() {
 
       {/* The lessons, in the order of the book. */}
       <section className="mx-auto max-w-7xl px-5 pt-16 pb-32">
-        <h2 className="font-display text-[clamp(2rem,4vw,3.4rem)] font-bold leading-[1.05] tracking-[-0.025em] text-white">
+        <h2 className="font-display text-[clamp(2rem,4vw,3.4rem)] font-bold leading-[1.05] tracking-[-0.025em] text-crimson">
           From slot machines to many agents.
         </h2>
         <p className="mt-5 max-w-[60ch] text-lg text-bone/75">
@@ -21,7 +21,7 @@ export default function Home() {
             return (
               <li key={f.id} className="bg-ink p-6">
                 <p className="font-mono text-xs text-mist">{f.chapter}</p>
-                <h3 className={`mt-2 font-display text-xl font-semibold ${f.soon ? 'text-mist' : 'text-white'}`}>
+                <h3 className={`mt-2 font-display text-xl font-semibold ${f.soon ? 'text-mist' : 'text-crimson'}`}>
                   <span className="mr-2 font-mono text-sm text-crimson">{i + 1}</span>
                   {f.label}
                 </h3>

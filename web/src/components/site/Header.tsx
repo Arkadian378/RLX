@@ -14,7 +14,7 @@ export default function Header() {
       <div className="mx-auto flex h-16 max-w-7xl items-center gap-8 px-5">
         <Link href="/" className="flex items-center gap-3" aria-label="RLX home">
           <Logo className="h-8 w-8" />
-          <span className="font-display text-lg font-bold tracking-tight text-white">RLX</span>
+          <span className="font-display text-lg font-bold tracking-tight text-crimson">RLX</span>
         </Link>
         <nav className="flex items-center gap-6">
           {NAV.map((n) => (

@@ -4,7 +4,8 @@
  * The landing page as one long scroll over a fixed 3D scene. Scrolling is the
  * clock: it runs Value Iteration forward (and back, if you scroll up), draws
  * the paths, releases the crowd. Text blocks cross-fade on the same clock,
- * each one arriving while the previous one leaves.
+ * each one arriving while the previous one leaves. The clock follows the page
+ * with a little inertia, so the whole story glides rather than steps.
  */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import dynamic from 'next/dynamic';
@@ -14,9 +15,14 @@ import Tex from '@/components/site/Tex';
 import { css, C, type RGB } from '@/components/lab/colors';
 import { ALGORITHMS } from '@/rl/registry';
 import type { ScrollState } from './StoryScene';
-import { LENGTH, buildStory, crowdCounts, crowdTime, remap, smooth, sweepAt, type Story } from './story';
+import { LENGTH, buildStory, crowdCounts, crowdTime, remap, smoother, sweepAt, type Story } from './story';
 
 const StoryScene = dynamic(() => import('./StoryScene'), { ssr: false });
+
+/** How fast the story catches up with the page, per second: higher is snappier. */
+const RESPONSE = 6;
+/** How long a text block takes to fade in or out, in viewport heights. */
+const FADE = 0.45;
 
 interface Beat {
   /** Visible from u = a to u = b (viewport heights of scrolling). */
@@ -27,7 +33,7 @@ interface Beat {
   last?: boolean;
 }
 
-const h2 = 'font-display text-[clamp(2.1rem,4.6vw,4.2rem)] font-bold leading-[1.02] tracking-[-0.025em] text-white';
+const h2 = 'font-display text-[clamp(2.1rem,4.6vw,4.2rem)] font-bold leading-[1.02] tracking-[-0.025em] text-crimson';
 const body = 'mt-5 max-w-[36ch] text-lg leading-relaxed text-bone/80 md:text-xl';
 
 function Swatch({ color, label }: { color: RGB; label: string }) {
@@ -45,7 +51,7 @@ const BEATS: Beat[] = [
     b: 0.8,
     render: () => (
       <>
-        <h1 className="font-display text-[clamp(3rem,8.4vw,7.6rem)] font-extrabold leading-[0.95] tracking-[-0.04em] text-white">
+        <h1 className="font-display text-[clamp(3rem,8.4vw,7.6rem)] font-extrabold leading-[0.95] tracking-[-0.04em] text-crimson">
           Watch an agent learn.
         </h1>
         <p className={body}>Every algorithm on this site runs live in your browser. Scroll, and watch one go from lost to optimal.</p>
@@ -91,7 +97,7 @@ const BEATS: Beat[] = [
       <>
         <h2 className={h2}>Value Iteration asks every square: how good is it to stand here?</h2>
         <p className={body}>It answers from the squares next door: the best one, discounted once.</p>
-        <div className="mt-6 text-xl text-white">
+        <div className="mt-6 text-xl text-rose">
           <Tex math="V(s) \leftarrow \max_a \big[\, r + \gamma\, V(s') \,\big]" />
         </div>
       </>
@@ -105,7 +111,7 @@ const BEATS: Beat[] = [
         <h2 className={h2}>Value flows back from the goal, one sweep at a time.</h2>
         <p className={body}>Each tile rises with its value. Scroll back up and the sweeps run backwards.</p>
         <p className="mt-6 font-mono text-sm text-bone/70">
-          sweep <span data-counter="sweep" className="text-2xl font-semibold text-white tabular-nums">0</span> of {s ? s.maze.sweeps.length - 1 : '…'}
+          sweep <span data-counter="sweep" className="text-2xl font-semibold text-rose tabular-nums">0</span> of {s ? s.maze.sweeps.length - 1 : '…'}
         </p>
       </>
     ),
@@ -184,7 +190,7 @@ const BEATS: Beat[] = [
           ).map(([key, color, label]) => (
             <li key={key} className="flex items-baseline gap-2">
               <span className="h-2 w-2 shrink-0 translate-y-[-1px] rounded-full" style={{ background: css(color) }} />
-              <span data-counter={key} className="font-mono text-lg font-semibold text-white tabular-nums">
+              <span data-counter={key} className="font-mono text-lg font-semibold text-rose tabular-nums">
                 0
               </span>
               {label}
@@ -205,11 +211,11 @@ const BEATS: Beat[] = [
         <div className="mt-9 flex flex-wrap gap-3">
           <Link
             href="/learn"
-            className="flex items-center gap-2 rounded-full bg-crimson px-6 py-3 font-semibold text-white shadow-[0_0_28px_rgba(227,23,62,0.55)] transition hover:bg-[#F02A50]"
+            className="flex items-center gap-2 rounded-full bg-crimson px-6 py-3 font-semibold text-black shadow-[0_0_28px_rgba(220,20,60,0.55)] transition hover:bg-rose"
           >
             Start learning <ArrowRight size={16} aria-hidden />
           </Link>
-          <Link href="/lab" className="rounded-full border border-blush/30 bg-ink/50 px-6 py-3 font-semibold text-white backdrop-blur transition hover:border-blush/70">
+          <Link href="/lab" className="rounded-full border border-blush/30 bg-ink/50 px-6 py-3 font-semibold text-rose backdrop-blur transition hover:border-blush/70">
             Open the lab
           </Link>
         </div>
@@ -239,26 +245,31 @@ export default function ScrollStory() {
   useEffect(() => {
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     let frame = 0;
+    let last = 0;
+    /** Where the page really is, and where the story shows (it glides after the page). */
+    let target = 0;
+    let shown = -1;
 
-    const update = () => {
-      frame = 0;
+    const measure = () => {
       const el = root.current;
       if (!el) return;
-      const vh = window.innerHeight;
-      const u = Math.max(0, Math.min(LENGTH, -el.getBoundingClientRect().top / vh));
-      const reduced = motion.matches;
+      target = Math.max(0, Math.min(LENGTH, -el.getBoundingClientRect().top / window.innerHeight));
+    };
+
+    const render = (u: number, reduced: boolean) => {
+      const el = root.current;
+      if (!el) return;
       scroll.current.u = u;
       scroll.current.reduced = reduced;
 
       BEATS.forEach((beat, i) => {
         const node = blocks.current[i];
         if (!node) return;
-        const enter = beat.a < 0 ? 1 : smooth(remap(u, beat.a, beat.a + 0.35));
-        const leave = beat.last ? 0 : smooth(remap(u, beat.b - 0.35, beat.b));
+        const enter = beat.a < 0 ? 1 : smoother(remap(u, beat.a, beat.a + FADE));
+        const leave = beat.last ? 0 : smoother(remap(u, beat.b - FADE, beat.b));
         const o = enter * (1 - leave);
         node.style.opacity = String(o);
-        node.style.transform = reduced ? '' : `translate3d(0, ${(1 - enter) * 48 - leave * 48}px, 0) scale(${0.97 + 0.03 * enter})`;
-        node.style.filter = reduced || o > 0.98 ? '' : `blur(${(1 - o) * 8}px)`;
+        node.style.transform = reduced ? '' : `translate3d(0, ${((1 - enter) - leave) * 36}px, 0)`;
         // Only the block on screen can be clicked or reached with the keyboard.
         node.inert = o < 0.5;
       });
@@ -278,11 +289,29 @@ export default function ScrollStory() {
       }
       scroll.current.invalidate?.();
     };
+
+    // The story follows the page with a little inertia, so a notched wheel
+    // or a flick on a trackpad turns into one continuous glide.
+    const tick = (now: number) => {
+      frame = 0;
+      const reduced = motion.matches;
+      const dt = last ? Math.min(0.064, (now - last) / 1000) : 1 / 60;
+      last = now;
+      if (shown < 0 || reduced) shown = target;
+      else shown += (target - shown) * (1 - Math.exp(-dt * RESPONSE));
+      if (Math.abs(target - shown) < 2e-4) shown = target;
+      render(shown, reduced);
+      if (shown !== target) frame = requestAnimationFrame(tick);
+      else last = 0;
+    };
     const schedule = () => {
-      if (!frame) frame = requestAnimationFrame(update);
+      measure();
+      if (!frame) frame = requestAnimationFrame(tick);
     };
 
-    update();
+    measure();
+    shown = target;
+    render(shown, motion.matches);
     window.addEventListener('scroll', schedule, { passive: true });
     window.addEventListener('resize', schedule);
     motion.addEventListener('change', schedule);
@@ -312,7 +341,7 @@ export default function ScrollStory() {
                 blocks.current[i] = node;
               }}
               className={beat.last ? 'pointer-events-auto' : ''}
-              style={{ opacity: beat.a < 0 ? 1 : 0 }}
+              style={{ opacity: beat.a < 0 ? 1 : 0, willChange: 'opacity, transform' }}
             >
               {beat.render(story)}
             </div>

@@ -17,6 +17,8 @@ export const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
 /** Where u is between a and b, as 0..1. */
 export const remap = (u: number, a: number, b: number) => clamp01((u - a) / (b - a));
 export const smooth = (x: number) => x * x * (3 - 2 * x);
+/** Like smooth, but it also starts and stops with no jolt in speed. */
+export const smoother = (x: number) => x * x * x * (x * (6 * x - 15) + 10);
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 // ----------------------------------------------------------------- timeline
@@ -56,7 +58,7 @@ const [mx, , mz] = WORLD.maze;
 const [cx, , cz] = WORLD.cliff;
 const [lx, , lz] = WORLD.lake;
 
-/** The camera path: between two shots it glides, eased. */
+/** The camera path: one continuous curve through these shots. */
 export const SHOTS: Shot[] = [
   { u: 0, focus: [mx, 0, mz], yaw: 0, pitch: 62, dist: 27 },
   { u: 1.0, focus: [mx, 0, mz], yaw: -18, pitch: 50, dist: 17 },
@@ -71,6 +73,29 @@ export const SHOTS: Shot[] = [
   { u: 13, focus: [-1, 0, -25], yaw: 32, pitch: 40, dist: 76 },
 ];
 
+/*
+ * The camera runs on a monotone cubic (PCHIP) through the shots, one curve per
+ * channel. Easing each segment on its own would bring the camera to a halt at
+ * every shot; this keeps it moving through them, slowing only where a channel
+ * turns around, and never overshoots a shot. It starts and ends at rest.
+ */
+const channels = (s: Shot) => [s.focus[0], s.focus[1], s.focus[2], s.yaw, s.pitch, s.dist];
+const KNOTS = SHOTS.map((s) => s.u);
+const VALUES = SHOTS.map(channels);
+const SLOPES = VALUES.map(() => [0, 0, 0, 0, 0, 0]);
+for (let ch = 0; ch < 6; ch++) {
+  for (let i = 1; i < SHOTS.length - 1; i++) {
+    const h0 = KNOTS[i] - KNOTS[i - 1];
+    const h1 = KNOTS[i + 1] - KNOTS[i];
+    const d0 = (VALUES[i][ch] - VALUES[i - 1][ch]) / h0;
+    const d1 = (VALUES[i + 1][ch] - VALUES[i][ch]) / h1;
+    if (d0 * d1 <= 0) continue;
+    const w0 = 2 * h1 + h0;
+    const w1 = h1 + 2 * h0;
+    SLOPES[i][ch] = (w0 + w1) / (w0 / d0 + w1 / d1);
+  }
+}
+
 /** The camera at scroll position u. With reduced motion it cuts instead of gliding. */
 export function shotAt(u: number, reduced: boolean): Shot {
   let i = 0;
@@ -78,14 +103,18 @@ export function shotAt(u: number, reduced: boolean): Shot {
   const a = SHOTS[i];
   const b = SHOTS[i + 1];
   if (reduced) return u >= b.u ? b : a;
-  const t = smooth(remap(u, a.u, b.u));
-  return {
-    u,
-    focus: [lerp(a.focus[0], b.focus[0], t), lerp(a.focus[1], b.focus[1], t), lerp(a.focus[2], b.focus[2], t)],
-    yaw: lerp(a.yaw, b.yaw, t),
-    pitch: lerp(a.pitch, b.pitch, t),
-    dist: lerp(a.dist, b.dist, t),
-  };
+  const h = b.u - a.u;
+  const t = remap(u, a.u, b.u);
+  const t2 = t * t;
+  const t3 = t2 * t;
+  const c = VALUES[i].map(
+    (y0, ch) =>
+      (2 * t3 - 3 * t2 + 1) * y0 +
+      (t3 - 2 * t2 + t) * h * SLOPES[i][ch] +
+      (-2 * t3 + 3 * t2) * VALUES[i + 1][ch] +
+      (t3 - t2) * h * SLOPES[i + 1][ch],
+  );
+  return { u, focus: [c[0], c[1], c[2]], yaw: c[3], pitch: c[4], dist: c[5] };
 }
 
 // --------------------------------------------------------------------- data

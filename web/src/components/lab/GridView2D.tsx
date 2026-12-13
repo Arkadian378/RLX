@@ -147,7 +147,7 @@ function drawGrid(
     // Base tile
     let base: RGB = C.tile;
     if (t === '#') base = C.wall;
-    else if (t === 'C') base = [22, 24, 32];
+    else if (t === 'C') base = [22, 5, 10];
     else if (!crowd && !brush && options.layer === 'values' && live(s)) base = vs.color(V[s]);
     ctx.fillStyle = css(base);
     roundRect(ctx, inner.x, inner.y, inner.w, inner.h, cell * 0.08);

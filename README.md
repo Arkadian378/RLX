@@ -48,19 +48,6 @@ pytest
 
 See [`python/README.md`](python/README.md).
 
-## Roadmap
-
-Tabular methods follow Sutton & Barto, *Reinforcement Learning: An Introduction* (2nd ed.).
-
-- [x] k-armed bandits: ε-greedy, UCB, gradient bandit (ch. 2)
-- [x] Policy Evaluation, Policy Iteration, Value Iteration (ch. 4)
-- [x] Monte Carlo control (ch. 5)
-- [x] SARSA, Q-learning, Expected SARSA (ch. 6)
-- [x] n-step SARSA (ch. 7)
-- [x] Dyna-Q (ch. 8)
-- [ ] Deep RL: DQN, REINFORCE, A2C, PPO
-- [ ] MARL: independent learners, centralised critics, value decomposition
-
 ## License
 
 MIT

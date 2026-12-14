@@ -1,6 +1,6 @@
 # RLX
 
-**Reinforcement learning, made visible.** A website that teaches reinforcement learning by letting you watch every algorithm learn, in 2D and 3D, and change its parameters while it does. The algorithms behind it are written from scratch and tested.
+**Reinforcement learning, made visible.** A website that teaches reinforcement learning by letting you watch every algorithm learn, in 2D and 3D, and change its parameters while it does. The algorithms behind it are written from scratch and tested. All the explanation are clear to make you help start in this world.
 
 ![tests](https://github.com/Arkadian378/RLX/actions/workflows/tests.yml/badge.svg)
 

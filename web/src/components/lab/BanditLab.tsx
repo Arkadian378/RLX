@@ -26,7 +26,7 @@ const KINDS: Kind[] = [
   {
     id: 'eps',
     name: 'ε-greedy',
-    color: C.crimson,
+    color: C.flare,
     params: [
       { key: 'epsilon', label: 'exploration', symbol: '\\varepsilon', min: 0, max: 0.5, step: 0.01, default: 0.1, hint: 'Probability of pulling a random arm.' },
       { key: 'initial', label: 'initial estimate', symbol: 'Q_1', min: 0, max: 5, step: 0.5, default: 0, hint: 'Starting belief for every arm. High values make it try everything (optimism).' },
@@ -36,14 +36,14 @@ const KINDS: Kind[] = [
   {
     id: 'ucb',
     name: 'UCB',
-    color: C.gold,
+    color: C.frost,
     params: [{ key: 'c', label: 'confidence', symbol: 'c', min: 0, max: 5, step: 0.1, default: 2, hint: 'Weight of the bonus for arms pulled rarely.' }],
     make: (p, seed) => new UCB(10, p, seed),
   },
   {
     id: 'grad',
     name: 'Gradient bandit',
-    color: C.cyan,
+    color: C.ice,
     params: [{ key: 'alpha', label: 'step size', symbol: '\\alpha', min: 0.01, max: 1, step: 0.01, default: 0.1, hint: 'How fast preferences follow surprising rewards.' }],
     make: (p, seed) => new GradientBandit(10, p, seed),
   },
@@ -145,10 +145,10 @@ export default function BanditLab() {
   return (
     <div className="space-y-5">
       <div className="panel flex flex-wrap items-center gap-2 p-3">
-        <button type="button" onClick={() => setRunning(!running)} disabled={r.t >= 1000} className="flex items-center gap-2 rounded-md border border-crimson bg-crimson px-3 py-2 text-sm font-medium text-black shadow-[0_0_16px_rgba(220,20,60,0.45)] disabled:opacity-40">
+        <button type="button" onClick={() => setRunning(!running)} disabled={r.t >= 1000} className="flex items-center gap-2 rounded-md border border-crimson bg-crimson px-3 py-2 text-sm font-medium text-frost transition hover:bg-flare disabled:opacity-40">
           {running ? <Pause size={14} /> : <Play size={14} />} {running ? 'Pause' : r.t ? 'Resume' : 'Pull 1000 times'}
         </button>
-        <button type="button" onClick={() => reset()} className="flex items-center gap-2 rounded-md border border-line bg-panel px-3 py-2 text-sm text-bone hover:border-crimson/50">
+        <button type="button" onClick={() => reset()} className="flex items-center gap-2 rounded-md border border-line bg-panel px-3 py-2 text-sm text-frost hover:border-flare/60">
           <RotateCcw size={14} /> Reset
         </button>
         <button
@@ -157,12 +157,12 @@ export default function BanditLab() {
             setSeed(seed + 1);
             reset(seed + 1);
           }}
-          className="flex items-center gap-2 rounded-md border border-line bg-panel px-3 py-2 text-sm text-bone hover:border-crimson/50"
+          className="flex items-center gap-2 rounded-md border border-line bg-panel px-3 py-2 text-sm text-frost hover:border-flare/60"
         >
           <Shuffle size={14} /> New machines
         </button>
-        <span className="ml-auto font-mono text-xs text-mist">
-          pull <span className="text-white">{r.t}</span> / 1000
+        <span className="ml-auto font-mono text-xs text-steel">
+          pull <span className="text-frost">{r.t}</span> / 1000
         </span>
       </div>
 
@@ -177,8 +177,8 @@ export default function BanditLab() {
                 <span className="font-mono text-sm font-bold" style={{ color: css(k.color) }}>
                   {k.name}
                 </span>
-                <span className="font-mono text-xs text-mist">
-                  mean reward <span className="text-white">{r.t ? fmt(total / r.t) : '–'}</span>
+                <span className="font-mono text-xs text-steel">
+                  mean reward <span className="text-frost">{r.t ? fmt(total / r.t) : '–'}</span>
                 </span>
               </div>
               <Arms qStar={r.bandit.qStar} agent={agent} probs={probs} color={k.color} lo={lo} hi={hi} best={r.bandit.optimalArm} />
@@ -205,10 +205,10 @@ export default function BanditLab() {
 
       <div className="panel space-y-4 p-4">
         <div className="flex flex-wrap items-center gap-3">
-          <button type="button" onClick={() => averageOver()} className="flex items-center gap-2 rounded-md border border-crimson/70 bg-crimson/10 px-3 py-2 text-sm text-rose hover:bg-crimson/20">
+          <button type="button" onClick={() => averageOver()} className="flex items-center gap-2 rounded-md border border-flare/70 bg-crimson/10 px-3 py-2 text-sm text-blush hover:bg-crimson/20">
             <Sigma size={14} /> Average 200 runs of 1000 pulls
           </button>
-          <p className="text-xs text-mist">One run is mostly luck. The book&apos;s figures average many testbeds; this does the same with the parameters above.</p>
+          <p className="text-xs text-steel">One run is mostly luck. The book&apos;s figures average many testbeds; this does the same with the parameters above.</p>
         </div>
         {average && (
           <div className="grid gap-4 md:grid-cols-2">
@@ -229,7 +229,7 @@ function Arms({ qStar, agent, probs, color, lo, hi, best }: { qStar: Float64Arra
   const bw = W / 10;
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label="Arms: true values, estimates and pulls">
-      <line x1={0} x2={W} y1={Y(0)} y2={Y(0)} stroke="#2A1022" />
+      <line x1={0} x2={W} y1={Y(0)} y2={Y(0)} stroke="var(--color-line)" />
       {Array.from(qStar, (q, a) => {
         const x = a * bw;
         const est = agent.Q[a];
@@ -238,9 +238,9 @@ function Arms({ qStar, agent, probs, color, lo, hi, best }: { qStar: Float64Arra
             <rect x={x + bw * 0.2} width={bw * 0.6} y={Math.min(Y(est), Y(0))} height={Math.abs(Y(est) - Y(0))} fill={css(color, 0.75)} rx={2} />
             <line x1={x + bw * 0.1} x2={x + bw * 0.9} y1={Y(q)} y2={Y(q)} stroke={css(C.gold)} strokeWidth={2} />
             {a === best && <text x={x + bw / 2} y={Y(q) - 5} textAnchor="middle" fontSize={9} className="fill-gold font-mono">best</text>}
-            <rect x={x + bw * 0.15} width={bw * 0.7} y={H - 22} height={4} fill="#2A1022" rx={2} />
+            <rect x={x + bw * 0.15} width={bw * 0.7} y={H - 22} height={4} fill="var(--color-line)" rx={2} />
             <rect x={x + bw * 0.15} width={bw * 0.7 * probs[a]} y={H - 22} height={4} fill={css(color)} rx={2} />
-            <text x={x + bw / 2} y={H - 6} textAnchor="middle" fontSize={9} className="fill-mist font-mono">
+            <text x={x + bw / 2} y={H - 6} textAnchor="middle" fontSize={9} className="fill-steel font-mono">
               {agent.N[a]}
             </text>
           </g>

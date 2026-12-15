@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import CourseMap from '@/components/site/CourseMap';
 import ScrollStory from '@/components/landing/ScrollStory';
 import { ALGORITHMS, FAMILIES } from '@/rl/registry';
 
@@ -9,29 +10,31 @@ export default function Home() {
 
       {/* The lessons, in the order of the book. */}
       <section className="mx-auto max-w-7xl px-5 pt-16 pb-32">
-        <h2 className="font-display text-[clamp(2rem,4vw,3.4rem)] font-bold leading-[1.05] tracking-[-0.025em] text-crimson">
+        <h2 className="font-display text-[clamp(2rem,4vw,3.4rem)] font-semibold leading-[1.05] tracking-[-0.03em] text-frost">
           From slot machines to many agents.
         </h2>
-        <p className="mt-5 max-w-[60ch] text-lg text-bone/75">
+        <p className="mt-5 max-w-[56ch] text-lg text-steel">
           The lessons follow Sutton &amp; Barto&apos;s <em>Reinforcement Learning: An Introduction</em>, one page per algorithm. Deep and multi-agent RL come next.
         </p>
-        <ol className="mt-14 grid gap-px overflow-hidden rounded-2xl border border-line bg-line sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-6 hidden lg:block">
+          <CourseMap />
+        </div>
+        <ol className="mt-12 grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:hidden">
           {FAMILIES.map((f, i) => {
             const algos = ALGORITHMS.filter((a) => a.family === f.id);
             return (
-              <li key={f.id} className="bg-ink p-6">
-                <p className="font-mono text-xs text-mist">{f.chapter}</p>
-                <h3 className={`mt-2 font-display text-xl font-semibold ${f.soon ? 'text-mist' : 'text-crimson'}`}>
-                  <span className="mr-2 font-mono text-sm text-crimson">{i + 1}</span>
+              <li key={f.id}>
+                <h3 className={`flex items-center gap-3 text-lg font-semibold ${f.soon ? 'text-steel' : 'text-frost'}`}>
+                  <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-sm ${f.soon ? 'border border-line' : 'bg-crimson'}`}>{i + 1}</span>
                   {f.label}
                 </h3>
                 {f.soon ? (
-                  <p className="mt-4 text-sm text-cyan">Coming soon</p>
+                  <p className="mt-3 pl-10 text-sm text-steel">Coming soon</p>
                 ) : (
-                  <ul className="mt-4 space-y-1.5">
+                  <ul className="mt-3 space-y-2 pl-10">
                     {algos.map((a) => (
                       <li key={a.id}>
-                        <Link href={`/learn/${a.id}`} className="text-sm text-bone/85 underline-offset-4 hover:text-rose hover:underline">
+                        <Link href={`/learn/${a.id}`} className="text-blush underline-offset-4 hover:underline">
                           {a.name}
                         </Link>
                       </li>

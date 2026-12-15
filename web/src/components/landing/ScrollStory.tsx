@@ -15,6 +15,7 @@ import Tex from '@/components/site/Tex';
 import { css, C, type RGB } from '@/components/lab/colors';
 import { ALGORITHMS } from '@/rl/registry';
 import type { ScrollState } from './StoryScene';
+import { EXPERIENCE } from './mind';
 import { LENGTH, buildStory, crowdCounts, crowdTime, remap, smoother, sweepAt, type Story } from './story';
 
 const StoryScene = dynamic(() => import('./StoryScene'), { ssr: false });
@@ -33,12 +34,12 @@ interface Beat {
   last?: boolean;
 }
 
-const h2 = 'font-display text-[clamp(2.1rem,4.6vw,4.2rem)] font-bold leading-[1.02] tracking-[-0.025em] text-crimson';
-const body = 'mt-5 max-w-[36ch] text-lg leading-relaxed text-bone/80 md:text-xl';
+const h2 = 'font-display text-[clamp(2rem,4vw,3.7rem)] font-semibold leading-[1.04] tracking-[-0.03em] text-frost text-balance';
+const body = 'mt-5 max-w-[36ch] text-lg leading-relaxed text-frost/80 md:text-xl';
 
 function Swatch({ color, label }: { color: RGB; label: string }) {
   return (
-    <span className="mb-4 flex items-center gap-3 text-sm font-medium text-bone/80">
+    <span className="mb-4 flex items-center gap-3 text-sm font-medium text-frost/80">
       <span className="h-1 w-8 rounded-full" style={{ background: css(color), boxShadow: `0 0 12px ${css(color, 0.8)}` }} />
       {label}
     </span>
@@ -51,15 +52,17 @@ const BEATS: Beat[] = [
     b: 0.8,
     render: () => (
       <>
-        <h1 className="font-display text-[clamp(3rem,8.4vw,7.6rem)] font-extrabold leading-[0.95] tracking-[-0.04em] text-crimson">
-          Watch an agent <span className="text-neon">learn.</span>
+        <h1 className="font-display text-[clamp(3rem,7.4vw,6.8rem)] font-semibold leading-[0.95] tracking-[-0.045em] text-frost mb-8">
+          Watch an agent learn.
         </h1>
-        <p className={body}>Every algorithm on this site runs live in your browser. Scroll, and watch one go from lost to optimal.</p>
+        <p className={body}>
+          This is the memory of a Dyna-Q agent: {EXPERIENCE.toLocaleString('en')} steps through a maze, taken in your browser a moment ago. The warmer the dot, the more it expects from that place.
+        </p>
         <div className="mt-10 flex flex-wrap items-center gap-6 text-sm font-medium">
-          <span className="flex items-center gap-2 text-bone/70">
-            <ArrowDown size={16} aria-hidden /> Scroll
+          <span className="flex items-center gap-2 text-frost/70">
+            <ArrowDown size={16} aria-hidden /> Scroll to see where it happened
           </span>
-          <Link href="/learn" className="pointer-events-auto text-rose underline-offset-4 hover:underline">
+          <Link href="/learn" className="pointer-events-auto text-blush underline decoration-crimson decoration-2 underline-offset-[6px] hover:decoration-flare">
             Skip to the lessons
           </Link>
         </div>
@@ -71,7 +74,7 @@ const BEATS: Beat[] = [
     b: 1.75,
     render: (s) => (
       <>
-        <h2 className={h2}>It starts knowing nothing.</h2>
+        <h2 className={h2}>But it starts knowing nothing.</h2>
         <p className={body}>
           Dropped in a maze, the agent moves at random. {s ? s.maze.wander.length - 1 : 90} steps later it is still lost.
         </p>
@@ -97,7 +100,7 @@ const BEATS: Beat[] = [
       <>
         <h2 className={h2}>Value Iteration asks every square: how good is it to stand here?</h2>
         <p className={body}>It answers from the squares next door: the best one, discounted once.</p>
-        <div className="mt-6 text-xl text-white">
+        <div className="mt-6 text-xl text-frost">
           <Tex math="V(s) \leftarrow \max_a \big[\, r + \gamma\, V(s') \,\big]" />
         </div>
       </>
@@ -110,8 +113,8 @@ const BEATS: Beat[] = [
       <>
         <h2 className={h2}>Value flows back from the goal, one sweep at a time.</h2>
         <p className={body}>Each tile rises with its value. Scroll back up and the sweeps run backwards.</p>
-        <p className="mt-6 font-mono text-sm text-bone/70">
-          sweep <span data-counter="sweep" className="text-2xl font-semibold text-white tabular-nums">0</span> of {s ? s.maze.sweeps.length - 1 : '…'}
+        <p className="mt-6 font-mono text-sm text-frost/70">
+          sweep <span data-counter="sweep" className="text-2xl font-semibold text-frost tabular-nums">0</span> of {s ? s.maze.sweeps.length - 1 : '…'}
         </p>
       </>
     ),
@@ -145,7 +148,7 @@ const BEATS: Beat[] = [
     b: 8.5,
     render: (s) => (
       <>
-        <Swatch color={C.crimson} label={`Q-learning, return ${s?.cliff.q.ret ?? '…'}`} />
+        <Swatch color={C.flare} label={`Q-learning, return ${s?.cliff.q.ret ?? '…'}`} />
         <h2 className={h2}>Q-learning learns the shortest path, right along the edge.</h2>
         <p className={body}>It learns about the greedy policy it will follow later, so its own random steps don&apos;t worry it.</p>
       </>
@@ -156,7 +159,7 @@ const BEATS: Beat[] = [
     b: 9.25,
     render: (s) => (
       <>
-        <Swatch color={C.violet} label={`SARSA, return ${s?.cliff.sarsa.ret ?? '…'}`} />
+        <Swatch color={C.frost} label={`SARSA, return ${s?.cliff.sarsa.ret ?? '…'}`} />
         <h2 className={h2}>SARSA learns from the moves it really makes.</h2>
         <p className={body}>Random ones included. One slip by the edge costs 100, so it takes the long way, along the far side.</p>
       </>
@@ -179,18 +182,18 @@ const BEATS: Beat[] = [
       <>
         <h2 className={h2}>One plan, a hundred agents.</h2>
         <p className={body}>The plan never risks a hole. It would rather run out of its 200 steps.</p>
-        <ul className="mt-6 grid max-w-sm grid-cols-2 gap-x-6 gap-y-2 text-sm text-bone/80">
+        <ul className="mt-6 grid max-w-sm grid-cols-2 gap-x-6 gap-y-2 text-sm text-frost/80">
           {(
             [
               ['goal', C.gold, 'reached the goal'],
-              ['walking', C.crimson, 'still on the ice'],
-              ['hole', C.cyan, 'fell through'],
-              ['stopped', C.mist, 'ran out of steps'],
+              ['walking', C.flare, 'still on the ice'],
+              ['hole', C.ice, 'fell through'],
+              ['stopped', C.steel, 'ran out of steps'],
             ] as const
           ).map(([key, color, label]) => (
             <li key={key} className="flex items-baseline gap-2">
               <span className="h-2 w-2 shrink-0 translate-y-[-1px] rounded-full" style={{ background: css(color) }} />
-              <span data-counter={key} className="font-mono text-lg font-semibold text-white tabular-nums">
+              <span data-counter={key} className="font-mono text-lg font-semibold text-frost tabular-nums">
                 0
               </span>
               {label}
@@ -206,16 +209,16 @@ const BEATS: Beat[] = [
     last: true,
     render: () => (
       <>
-        <h2 className={h2}>That was three of {ALGORITHMS.length} algorithms.</h2>
+        <h2 className={h2}>That was four of <span className="font-sans">{ALGORITHMS.length}</span> algorithms.</h2>
         <p className={body}>Each one has a page with its update rule, an explanation, and a lab where you change its parameters while it learns.</p>
         <div className="mt-9 flex flex-wrap gap-3">
           <Link
             href="/learn"
-            className="flex items-center gap-2 rounded-full bg-crimson px-6 py-3 font-semibold text-black shadow-[0_0_28px_rgba(220,20,60,0.55)] transition hover:bg-rose"
+            className="flex items-center gap-2 rounded-md bg-crimson px-6 py-3 font-semibold text-frost transition hover:bg-flare"
           >
             Start learning <ArrowRight size={16} aria-hidden />
           </Link>
-          <Link href="/lab" className="rounded-full border border-violet/30 bg-ink/50 px-6 py-3 font-semibold text-white backdrop-blur transition hover:border-violet/70">
+          <Link href="/lab" className="rounded-md border border-line bg-panel/80 px-6 py-3 font-semibold text-frost transition hover:border-steel">
             Open the lab
           </Link>
         </div>
@@ -224,9 +227,19 @@ const BEATS: Beat[] = [
   },
 ];
 
+/** The stops of the story, for the rail on the right: where each one starts. */
+const CHAPTERS = [
+  { u: 0, label: 'The mind' },
+  { u: 1.3, label: 'The maze' },
+  { u: 7.2, label: 'The cliff' },
+  { u: 10.1, label: 'The lake' },
+  { u: LENGTH, label: 'The lessons' },
+];
+
 export default function ScrollStory() {
   const root = useRef<HTMLElement>(null);
   const blocks = useRef<(HTMLDivElement | null)[]>([]);
+  const rail = useRef<HTMLElement>(null);
   const scroll = useRef<ScrollState>({ u: 0, reduced: false });
   const [story, setStory] = useState<Story | null>(null);
   const register = useCallback((invalidate: () => void) => {
@@ -272,6 +285,14 @@ export default function ScrollStory() {
         node.style.transform = reduced ? '' : `translate3d(0, ${((1 - enter) - leave) * 36}px, 0)`;
         // Only the block on screen can be clicked or reached with the keyboard.
         node.inert = o < 0.5;
+      });
+
+      // The rail fills one stretch at a time, and lights the chapter you are in.
+      const at = CHAPTERS.findLastIndex((c) => u >= c.u - 0.45);
+      rail.current?.querySelectorAll('button').forEach((node, i) => {
+        node.setAttribute('aria-current', i === at ? 'step' : 'false');
+        const next = CHAPTERS[i + 1];
+        if (next) node.style.setProperty('--fill', String(remap(u, CHAPTERS[i].u, next.u)));
       });
 
       if (story) {
@@ -323,12 +344,17 @@ export default function ScrollStory() {
     };
   }, [story]);
 
+  const goTo = (u: number) => {
+    const el = root.current;
+    if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY + u * window.innerHeight, behavior: 'smooth' });
+  };
+
   return (
     <section ref={root} aria-label="How an agent learns, in three worlds" className="relative" style={{ height: `${(LENGTH + 1) * 100}svh` }}>
       <div className="sticky top-0 h-[100svh] overflow-hidden">
         <div className="absolute inset-0">{story && <StoryScene story={story} scroll={scroll} register={register} />}</div>
         {/* Shade behind the text: on the left on wide screens, at the bottom on tall ones. */}
-        <div className="pointer-events-none absolute inset-y-0 left-0 hidden w-[62%] bg-gradient-to-r from-ink via-ink/75 to-transparent md:block" />
+        <div className="pointer-events-none absolute inset-y-0 left-0 hidden w-[62%] bg-gradient-to-r from-ink via-ink/80 to-transparent md:block" />
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[62%] bg-gradient-to-t from-ink via-ink/85 to-transparent md:hidden" />
 
         {BEATS.map((beat, i) => (
@@ -347,6 +373,14 @@ export default function ScrollStory() {
             </div>
           </div>
         ))}
+
+        <nav ref={rail} aria-label="Chapters" className="rail absolute top-1/2 right-6 hidden -translate-y-1/2 lg:block">
+          {CHAPTERS.map((c) => (
+            <button key={c.label} type="button" onClick={() => goTo(c.u)}>
+              <span>{c.label}</span>
+            </button>
+          ))}
+        </nav>
       </div>
     </section>
   );

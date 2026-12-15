@@ -47,18 +47,17 @@ export default async function AlgorithmPage({ params }: PageProps<'/learn/[id]'>
 
   return (
     <article className="mx-auto max-w-7xl px-5 py-14">
-      <Link href="/learn" className="eyebrow flex items-center gap-2 text-mist hover:text-rose">
+      <Link href="/learn" className="eyebrow flex items-center gap-2 text-steel hover:text-blush">
         <ArrowLeft size={13} /> {family?.label}
       </Link>
 
       <header className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-end">
         <div>
-          <p className="font-mono text-xs text-cyan">{info.reference}</p>
-          <h1 className="font-display tracking-[-0.02em] mt-2 text-4xl font-bold text-crimson md:text-6xl">{info.name}</h1>
-          <p className="mt-5 max-w-xl text-lg text-bone/80">{info.summary}</p>
+          <h1 className="font-display tracking-[-0.02em] text-4xl font-semibold text-frost md:text-6xl">{info.name}</h1>
+          <p className="mt-5 max-w-xl text-lg text-frost/80">{info.summary}</p>
         </div>
-        <div className="panel overflow-x-auto px-6 py-5 text-lg text-white">
-          <p className="eyebrow mb-3 text-mist">The update</p>
+        <div className="panel overflow-x-auto px-6 py-5 text-lg text-frost">
+          <p className="eyebrow mb-3 text-steel">The update, {info.reference}</p>
           <Tex math={info.rule} display />
         </div>
       </header>
@@ -69,36 +68,35 @@ export default async function AlgorithmPage({ params }: PageProps<'/learn/[id]'>
             <Markdown source={text} />
           ) : (
             <div className="panel flex items-start gap-4 border-dashed p-6">
-              <PenLine className="mt-0.5 shrink-0 text-cyan" size={18} aria-hidden />
+              <PenLine className="mt-0.5 shrink-0 text-blush" size={18} aria-hidden />
               <div>
-                <p className="font-semibold text-white">The explanation is being written.</p>
-                <p className="mt-1 text-sm text-mist">Meanwhile the lab below is fully working: train the agent, move the sliders, and point at a cell to read what it believes.</p>
+                <p className="font-semibold text-frost">The explanation is being written.</p>
+                <p className="mt-1 text-sm text-steel">Meanwhile the lab below is fully working: train the agent, move the sliders, and point at a cell to read what it believes.</p>
               </div>
             </div>
           )}
         </div>
-        <aside className="space-y-3 font-mono text-xs">
-          <p className="eyebrow text-mist">Read the code</p>
-          <a href={sourceUrl(py)} target="_blank" rel="noreferrer" className="panel flex items-center gap-2 p-3 text-bone/80 hover:border-crimson/50 hover:text-rose">
+        <aside className="space-y-3 text-sm">
+          <p className="eyebrow text-steel">Read the code</p>
+          <a href={sourceUrl(py)} target="_blank" rel="noreferrer" className="panel flex items-center gap-2 p-3 text-frost/80 hover:border-flare/60 hover:text-blush">
             <FileCode2 size={14} /> Python reference
           </a>
-          <a href={sourceUrl(ts)} target="_blank" rel="noreferrer" className="panel flex items-center gap-2 p-3 text-bone/80 hover:border-crimson/50 hover:text-rose">
+          <a href={sourceUrl(ts)} target="_blank" rel="noreferrer" className="panel flex items-center gap-2 p-3 text-frost/80 hover:border-flare/60 hover:text-blush">
             <FileCode2 size={14} /> TypeScript, running on this page
           </a>
         </aside>
       </section>
 
       <section className="mt-16">
-        <p className="eyebrow text-violet">Lab</p>
-        <h2 className="mt-2 mb-6 text-2xl font-semibold text-crimson">Try it</h2>
+        <h2 className="mb-6 font-display text-3xl font-semibold tracking-[-0.02em] text-frost">Try it</h2>
         {info.kind === 'bandit' ? <BanditLab /> : <Lab algorithm={info.id} />}
       </section>
 
       <nav className="mt-20 grid gap-4 border-t border-line pt-8 sm:grid-cols-2">
         {prev ? (
           <Link href={`/learn/${prev.id}`} className="group">
-            <span className="eyebrow text-mist">Previous</span>
-            <span className="mt-1 flex items-center gap-2 text-lg text-white group-hover:text-rose">
+            <span className="eyebrow text-steel">Previous</span>
+            <span className="mt-1 flex items-center gap-2 text-lg text-frost group-hover:text-blush">
               <ArrowLeft size={16} /> {prev.name}
             </span>
           </Link>
@@ -107,8 +105,8 @@ export default async function AlgorithmPage({ params }: PageProps<'/learn/[id]'>
         )}
         {next && (
           <Link href={`/learn/${next.id}`} className="group text-right">
-            <span className="eyebrow text-mist">Next</span>
-            <span className="mt-1 flex items-center justify-end gap-2 text-lg text-white group-hover:text-rose">
+            <span className="eyebrow text-steel">Next</span>
+            <span className="mt-1 flex items-center justify-end gap-2 text-lg text-frost group-hover:text-blush">
               {next.name} <ArrowRight size={16} />
             </span>
           </Link>

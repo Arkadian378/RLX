@@ -61,7 +61,7 @@ export default function Chart({ series, unit, title }: { series: Series[]; unit:
 
   return (
     <figure className="w-full">
-      <figcaption className="eyebrow mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-mist">
+      <figcaption className="eyebrow mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-steel">
         <span>{title}</span>
         {series.length > 1 &&
           series.map((s) => (
@@ -76,14 +76,14 @@ export default function Chart({ series, unit, title }: { series: Series[]; unit:
           const v = lo + (hi - lo) * f;
           return (
             <g key={f}>
-              <line x1={PAD.l} x2={W - PAD.r} y1={Y(v)} y2={Y(v)} stroke="#2A1022" />
-              <text x={PAD.l - 8} y={Y(v) + 4} textAnchor="end" className="fill-mist font-mono" fontSize={10}>
+              <line x1={PAD.l} x2={W - PAD.r} y1={Y(v)} y2={Y(v)} stroke="var(--color-line)" />
+              <text x={PAD.l - 8} y={Y(v) + 4} textAnchor="end" className="fill-steel font-mono" fontSize={10}>
                 {fmt(v)}
               </text>
             </g>
           );
         })}
-        <text x={(W + PAD.l) / 2} y={H - 6} textAnchor="middle" className="fill-mist font-mono" fontSize={10}>
+        <text x={(W + PAD.l) / 2} y={H - 6} textAnchor="middle" className="fill-steel font-mono" fontSize={10}>
           {all.length ? `${n} ${unit}${n === 1 ? '' : 's'}` : `no ${unit}s yet`}
         </text>
         {series.map((s) =>
@@ -95,7 +95,7 @@ export default function Chart({ series, unit, title }: { series: Series[]; unit:
                 fill="none"
                 stroke={css(s.color)}
                 strokeWidth={2}
-                style={{ filter: `drop-shadow(0 0 4px ${css(s.color, 0.8)})` }}
+                style={{ filter: `drop-shadow(0 0 5px ${css(s.color, 0.35)})` }}
               />
             </g>
           ) : null,

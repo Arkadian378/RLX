@@ -1,34 +1,33 @@
 @import "tailwindcss";
 
 /*
- * Crimson on black, with the portfolio's neon as its second voice. Crimson
- * leads (headings, links, controls); violet and cyan answer it; off-white is
- * for reading. In the data: values climb from deep violet (wine) through
- * crimson to ember, cyan is cold (negative, random, ice, holes), violet is
- * the rival, gold is the goal.
+ * Slate, frost and one signal. Slate is the ground and every surface; frost is
+ * what you read; steel is what you read second. Crimson is the signal: it
+ * fills (buttons, the agent, its path) but is too dark for small text on
+ * slate, so links and live numbers use blush. Ice is cold (negative values,
+ * holes), gold is the goal. The data colours are in components/lab/colors.ts.
  */
 @theme {
-  --color-ink: #000000;
-  --color-panel: #07060C;
-  --color-line: #2A1022;
-  --color-crimson: #DC143C;
-  --color-rose: #FF4D6D;
-  --color-ember: #FF8A3D;
-  --color-wine: #46188C;
-  --color-violet: #A970FF;
-  --color-bone: #ECE6F0;
-  --color-gold: #F5C542;
-  --color-cyan: #3FE6F2;
-  --color-mist: #9C98A8;
+  --color-ink: #0F1219;
+  --color-panel: #171B24;
+  --color-raised: #212733;
+  --color-line: #2E3440;
+  --color-crimson: #C1123F;
+  --color-flare: #F03A68;
+  --color-blush: #F6C2CF;
+  --color-frost: #EEF1F5;
+  --color-steel: #8B97A6;
+  --color-ice: #74C4E8;
+  --color-gold: #FFCF6B;
 
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-bricolage), var(--font-inter), ui-sans-serif, sans-serif;
+  --font-sans: var(--font-mona), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-hubot), var(--font-mona), ui-sans-serif, sans-serif;
   --font-mono: var(--font-jetbrains), ui-monospace, monospace;
 }
 
 html,
 body {
-  background: #000000;
+  background: var(--color-ink);
 }
 
 html {
@@ -36,41 +35,60 @@ html {
 }
 
 ::selection {
-  background: #DC143C;
-  color: #000;
+  background: var(--color-crimson);
+  color: var(--color-frost);
 }
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: #A970FF55 transparent;
+  scrollbar-color: var(--color-line) transparent;
 }
 
 :focus-visible {
-  outline: 2px solid #FF4D6D;
+  outline: 2px solid var(--color-blush);
   outline-offset: 2px;
 }
 
-/* Panels: black glass with a faint violet tint. */
+/* Headings: Hubot Sans, slightly widened, so it reads as an instrument and not as a page title. */
+.font-display {
+  font-stretch: 112%;
+  word-spacing: 0.06em;
+}
+
+/* A surface lifted off the ground. */
 .panel {
-  background: linear-gradient(180deg, rgba(12, 6, 18, 0.9), rgba(0, 0, 0, 0.9));
-  border: 1px solid #2A1022;
-  border-radius: 14px;
-  backdrop-filter: blur(10px);
+  background: var(--color-panel);
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
 }
 
-.glow-crimson {
-  text-shadow: 0 0 22px rgba(220, 20, 60, 0.55);
+/* A live view: the corners of a viewfinder, only where an agent is running. */
+.viewport {
+  position: relative;
 }
-/* Crimson melting into the portfolio's magenta and violet: for one word, not a paragraph. */
-.text-neon {
-  background: linear-gradient(90deg, #DC143C 0%, #FF0055 45%, #A970FF 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+.viewport::after {
+  --c: var(--color-flare);
+  --l: 18px;
+  content: '';
+  position: absolute;
+  inset: 10px;
+  pointer-events: none;
+  opacity: 0.35;
+  transition: opacity 0.3s, inset 0.3s;
+  background:
+    linear-gradient(var(--c) 0 0) 0 0 / var(--l) 1.5px,
+    linear-gradient(var(--c) 0 0) 0 0 / 1.5px var(--l),
+    linear-gradient(var(--c) 0 0) 100% 0 / var(--l) 1.5px,
+    linear-gradient(var(--c) 0 0) 100% 0 / 1.5px var(--l),
+    linear-gradient(var(--c) 0 0) 0 100% / var(--l) 1.5px,
+    linear-gradient(var(--c) 0 0) 0 100% / 1.5px var(--l),
+    linear-gradient(var(--c) 0 0) 100% 100% / var(--l) 1.5px,
+    linear-gradient(var(--c) 0 0) 100% 100% / 1.5px var(--l);
+  background-repeat: no-repeat;
 }
-
-.glow-ember {
-  text-shadow: 0 0 18px rgba(255, 106, 61, 0.5);
+.viewport[data-live='true']::after {
+  opacity: 1;
+  inset: 6px;
 }
 
 /* Section labels in panels and pages: small and quiet, in sentence case. */
@@ -80,21 +98,63 @@ html {
   letter-spacing: 0.01em;
 }
 
-@keyframes rise {
-  from {
-    opacity: 0;
-    transform: translateY(18px);
-    filter: blur(6px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-    filter: none;
-  }
+/* Chapters of the landing: one node per stop, joined by a line that fills as you scroll. */
+.rail button {
+  --fill: 0;
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  height: 64px;
+  padding-right: 26px;
+  margin-left: auto;
+  text-align: right;
+  font-size: 13px;
+  line-height: 14px;
+  color: var(--color-steel);
+  text-shadow: 0 0 6px var(--color-ink), 0 0 2px var(--color-ink);
+  cursor: pointer;
 }
-.rise {
-  animation: rise 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
-  animation-delay: var(--d, 0ms);
+.rail button:last-child {
+  height: 14px;
+}
+.rail button span {
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.rail:hover button span,
+.rail:focus-within button span,
+.rail button[aria-current='step'] span {
+  opacity: 1;
+}
+.rail button:hover,
+.rail button[aria-current='step'] {
+  color: var(--color-frost);
+}
+.rail button::before {
+  content: '';
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--color-ink);
+  border: 2px solid var(--color-steel);
+}
+.rail button[aria-current='step']::before {
+  background: var(--color-flare);
+  border-color: var(--color-flare);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-crimson) 35%, transparent);
+}
+.rail button:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 16px;
+  right: 6px;
+  width: 2px;
+  height: 46px;
+  background: linear-gradient(var(--color-flare) calc(var(--fill) * 100%), var(--color-line) 0);
 }
 
 /* Range sliders. */
@@ -103,7 +163,7 @@ input[type='range'].slider {
   width: 100%;
   height: 4px;
   border-radius: 4px;
-  background: linear-gradient(90deg, #DC143C var(--fill, 50%), #2A1022 var(--fill, 50%));
+  background: linear-gradient(90deg, var(--color-crimson) var(--fill, 50%), var(--color-line) var(--fill, 50%));
   cursor: pointer;
 }
 input[type='range'].slider::-webkit-slider-thumb {
@@ -111,28 +171,26 @@ input[type='range'].slider::-webkit-slider-thumb {
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  background: #000000;
-  border: 2px solid #FF4D6D;
-  box-shadow: 0 0 10px #DC143C;
+  background: var(--color-frost);
+  border: 3px solid var(--color-crimson);
 }
 input[type='range'].slider::-moz-range-thumb {
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  background: #000000;
-  border: 2px solid #FF4D6D;
-  box-shadow: 0 0 10px #DC143C;
+  background: var(--color-frost);
+  border: 3px solid var(--color-crimson);
 }
 
 /* Explanations written as Markdown. */
 .prose-rl {
-  color: #E4D8DA;
+  color: #D3D9E1;
   line-height: 1.75;
   font-size: 1.02rem;
   max-width: 72ch;
 }
 .prose-rl h2 {
-  color: #DC143C;
+  color: var(--color-frost);
   font-family: var(--font-display);
   font-size: 1.6rem;
   font-weight: 700;
@@ -140,7 +198,7 @@ input[type='range'].slider::-moz-range-thumb {
   margin: 2.4rem 0 0.9rem;
 }
 .prose-rl h3 {
-  color: #DC143C;
+  color: var(--color-frost);
   font-size: 1.15rem;
   font-weight: 600;
   margin: 1.8rem 0 0.6rem;
@@ -149,7 +207,7 @@ input[type='range'].slider::-moz-range-thumb {
   margin: 0.9rem 0;
 }
 .prose-rl a {
-  color: #FF4D6D;
+  color: var(--color-blush);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -163,14 +221,14 @@ input[type='range'].slider::-moz-range-thumb {
 .prose-rl code {
   font-family: var(--font-mono);
   font-size: 0.9em;
-  color: #3FE6F2;
-  background: rgba(63, 230, 242, 0.08);
+  color: var(--color-blush);
+  background: var(--color-raised);
   padding: 0.1em 0.35em;
   border-radius: 4px;
 }
 .prose-rl pre {
-  background: #070707;
-  border: 1px solid #2A1022;
+  background: var(--color-panel);
+  border: 1px solid var(--color-line);
   border-radius: 10px;
   padding: 1rem;
   overflow-x: auto;
@@ -178,12 +236,12 @@ input[type='range'].slider::-moz-range-thumb {
 .prose-rl pre code {
   background: none;
   padding: 0;
-  color: #E4D8DA;
+  color: #D3D9E1;
 }
 .prose-rl blockquote {
-  border-left: 2px solid #A970FF;
+  border-left: 2px solid var(--color-crimson);
   padding-left: 1rem;
-  color: #9C98A8;
+  color: var(--color-steel);
 }
 .prose-rl .katex-display {
   overflow-x: auto;

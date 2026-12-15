@@ -22,13 +22,13 @@ import { DEFAULT_VIEW, type ViewOptions } from './view';
 
 const GridView3D = dynamic(() => import('./GridView3D'), {
   ssr: false,
-  loading: () => <div className="grid aspect-[4/3] w-full place-items-center font-mono text-xs text-mist">Loading 3D…</div>,
+  loading: () => <div className="grid aspect-[4/3] w-full place-items-center font-mono text-xs text-steel">Loading 3D…</div>,
 });
 
 const GRID_ALGOS = [RANDOM_BASELINE, ...ALGORITHMS.filter((a) => a.kind !== 'bandit')];
 const TILE_NAMES: Record<Tile, string> = { S: 'start', '.': 'floor', '#': 'wall', G: 'goal', H: 'hole', C: 'cliff' };
 
-const accentOf = (algoId: string, rival: boolean): RGB => (algoId === 'random' ? C.cyan : rival ? C.violet : C.crimson);
+const accentOf = (algoId: string, rival: boolean): RGB => (algoId === 'random' ? C.steel : rival ? C.frost : C.flare);
 
 interface LabProps {
   /** Fix the main algorithm (an algorithm's card). Free when omitted (/lab). */
@@ -83,7 +83,7 @@ export default function Lab({ algorithm, env }: LabProps) {
             ))}
             {engine.worldId === 'custom' && <Chip active>Your world</Chip>}
           </div>
-          <p className="text-xs leading-relaxed text-mist">
+          <p className="text-xs leading-relaxed text-steel">
             {ENV_PRESETS.find((p) => p.id === engine.worldId)?.description ?? 'A world you built. Agents restart whenever it changes.'}
           </p>
           <Btn onClick={() => setBrush(editing ? null : '#')} active={editing} icon={<Pencil size={14} />}>
@@ -99,13 +99,13 @@ export default function Lab({ algorithm, env }: LabProps) {
             return (
               <div key={i} className={`space-y-3 ${i > 0 ? 'border-t border-line pt-4' : ''}`}>
                 <div className="flex items-center gap-2">
-                  <span className="h-2.5 w-2.5 rounded-full" style={{ background: `rgb(${accentOf(pane.info.id, !isMain).join(',')})`, boxShadow: '0 0 8px currentColor' }} />
+                  <span className="h-2.5 w-2.5 rounded-full" style={{ background: `rgb(${accentOf(pane.info.id, !isMain).join(',')})` }} />
                   {fixed ? (
-                    <span className="font-semibold text-white">{pane.info.name}</span>
+                    <span className="font-semibold text-frost">{pane.info.name}</span>
                   ) : (
                     <select
                       aria-label={isMain ? 'Algorithm' : 'Compared algorithm'}
-                      className="w-full rounded-md border border-line bg-panel px-2 py-1.5 text-sm text-white"
+                      className="w-full rounded-md border border-line bg-raised px-2 py-1.5 text-sm text-frost"
                       value={pane.info.id}
                       onChange={(e) => engine.setAlgorithm(i, e.target.value)}
                     >
@@ -117,7 +117,7 @@ export default function Lab({ algorithm, env }: LabProps) {
                     </select>
                   )}
                 </div>
-                <p className="font-mono text-[11px] text-mist">
+                <p className="text-xs text-steel">
                   {pane.info.reference} · {pane.info.kind === 'planning' ? 'plans with the model' : 'learns from experience'}
                 </p>
                 {pane.info.params.map((spec) => (
@@ -126,7 +126,7 @@ export default function Lab({ algorithm, env }: LabProps) {
               </div>
             );
           })}
-          <label className="flex cursor-pointer items-center gap-2 border-t border-line pt-3 text-sm text-bone">
+          <label className="flex cursor-pointer items-center gap-2 border-t border-line pt-3 text-sm text-frost">
             <input type="checkbox" className="accent-crimson" checked={comparing} onChange={(e) => engine.setComparing(e.target.checked)} />
             Compare side by side
           </label>
@@ -154,8 +154,8 @@ export default function Lab({ algorithm, env }: LabProps) {
           </div>
           <div className="space-y-1.5">
             <div className="flex justify-between font-mono text-xs">
-              <span className="text-mist">speed</span>
-              <span className="text-rose">{SPEEDS[engine.speed].label}</span>
+              <span className="text-steel">speed</span>
+              <span className="text-blush">{SPEEDS[engine.speed].label}</span>
             </div>
             <input
               type="range"
@@ -183,10 +183,10 @@ export default function Lab({ algorithm, env }: LabProps) {
               {engine.play ? 'Stop playing' : 'Play it yourself'}
             </Btn>
           </div>
-          {engine.notReady && <p className="text-xs text-mist">{engine.notReady}</p>}
+          {engine.notReady && <p className="text-xs text-steel">{engine.notReady}</p>}
           {engine.play && (
-            <p className="font-mono text-xs text-mist">
-              Arrow keys or WASD · return <span className="text-rose">{fmt(engine.play.ret)}</span>
+            <p className="font-mono text-xs text-steel">
+              Arrow keys or WASD · return <span className="text-blush">{fmt(engine.play.ret)}</span>
               {engine.play.done && <span className="text-gold"> · episode over</span>}
             </p>
           )}
@@ -217,21 +217,23 @@ export default function Lab({ algorithm, env }: LabProps) {
           <Toggle label="policy" checked={view.arrows} onChange={(arrows) => setView({ ...view, arrows })} />
           <Toggle label="last episode" checked={view.trail} onChange={(trail) => setView({ ...view, trail })} />
           {view.dim === '2d' && <Toggle label="numbers" checked={view.labels} onChange={(labels) => setView({ ...view, labels })} />}
-          {view.dim === '3d' && <span className="ml-auto hidden font-mono text-[11px] text-mist sm:inline">drag to orbit · scroll to zoom</span>}
+          {view.dim === '3d' && <span className="ml-auto hidden font-mono text-[11px] text-steel sm:inline">drag to orbit · scroll to zoom</span>}
         </div>
 
         <div className={`grid gap-4 ${comparing ? 'md:grid-cols-2' : ''}`}>
           {engine.panes.map((pane, i) => (
             <div key={`${i}-${pane.info.id}-${engine.world.layout.length}x${engine.world.layout[0].length}`} className="panel overflow-hidden">
               <PaneHud engine={engine} index={i} />
-              <View
-                engine={engine}
-                index={i}
-                options={view.layer === 'q' && view.dim === '3d' ? { ...view, layer: 'values' } : view}
-                accent={accentOf(pane.info.id, i < engine.panes.length - 1)}
-                brush={brush}
-                onHover={hoverHandlers[i]}
-              />
+              <div className="viewport bg-ink" data-live={engine.running || !!engine.playback}>
+                <View
+                  engine={engine}
+                  index={i}
+                  options={view.layer === 'q' && view.dim === '3d' ? { ...view, layer: 'values' } : view}
+                  accent={accentOf(pane.info.id, i < engine.panes.length - 1)}
+                  brush={brush}
+                  onHover={hoverHandlers[i]}
+                />
+              </div>
               <Readout engine={engine} index={i} state={hover?.pane === i ? hover.state : null} />
             </div>
           ))}
@@ -271,32 +273,32 @@ function PaneHud({ engine, index }: { engine: LabEngine; index: number }) {
   return (
     <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-line px-4 py-3">
       <div className="flex items-baseline gap-3">
-        <span className="font-mono text-sm font-bold tracking-wider" style={{ color: `rgb(${accent.join(',')})` }}>
+        <span className="text-base font-semibold" style={{ color: `rgb(${accent.join(',')})` }}>
           {pane.info.name}
         </span>
-        <span className="eyebrow text-mist">{status}</span>
+        <span className="eyebrow text-steel">{status}</span>
       </div>
       {score ? (
         <div className="flex gap-3 font-mono text-xs">
           <span className="text-gold">{score.goal} reached the goal</span>
-          {engine.world.layout.join('').includes('H') && <span className="text-cyan">{score.fell} fell in</span>}
-          {score.finished === score.n && <span className="text-mist">{score.out} ran out of steps</span>}
-          {score.meanReturn !== null && <span className="text-bone/80">mean return {fmt(score.meanReturn)}</span>}
+          {engine.world.layout.join('').includes('H') && <span className="text-ice">{score.fell} fell in</span>}
+          {score.finished === score.n && <span className="text-steel">{score.out} ran out of steps</span>}
+          {score.meanReturn !== null && <span className="text-frost/80">mean return {fmt(score.meanReturn)}</span>}
         </div>
       ) : (
-        <div className="flex gap-4 font-mono text-xs text-mist">
+        <div className="flex gap-4 font-mono text-xs text-steel">
           <span>
-            <span className="text-white">{tr.count}</span> {pane.info.unit}
+            <span className="text-frost">{tr.count}</span> {pane.info.unit}
             {tr.count === 1 ? '' : 's'}
           </span>
           {tr.planning && tr.count > 0 && (
             <span>
-              max |ΔV| <span className="text-white">{tr.delta.toExponential(1)}</span>
+              max |ΔV| <span className="text-frost">{tr.delta.toExponential(1)}</span>
             </span>
           )}
           {last !== undefined && (
             <span>
-              {tr.planning ? 'greedy return' : 'last return'} <span className="text-white">{fmt(last)}</span>
+              {tr.planning ? 'greedy return' : 'last return'} <span className="text-frost">{fmt(last)}</span>
             </span>
           )}
         </div>
@@ -309,7 +311,7 @@ function PaneHud({ engine, index }: { engine: LabEngine; index: number }) {
 function Readout({ engine, index, state }: { engine: LabEngine; index: number; state: number | null }) {
   const pane = engine.panes[index];
   if (state === null || state >= pane.env.nStates) {
-    return <p className="px-4 py-2.5 font-mono text-[11px] text-mist/70">Point at a cell to read its values.</p>;
+    return <p className="px-4 py-2.5 font-mono text-[11px] text-steel">Point at a cell to read its values.</p>;
   }
   const agent = pane.trainer.agent;
   const [r, c] = pane.env.toCell(state);
@@ -317,18 +319,18 @@ function Readout({ engine, index, state }: { engine: LabEngine; index: number; s
   const q = agent.qValues()?.[state];
   const pi = agent.policy()[state];
   return (
-    <div className="flex flex-wrap gap-x-4 gap-y-1 px-4 py-2.5 font-mono text-[11px] text-mist">
+    <div className="flex flex-wrap gap-x-4 gap-y-1 px-4 py-2.5 font-mono text-[11px] text-steel">
       <span>
-        cell ({r}, {c}) · <span className="text-white">{TILE_NAMES[tile]}</span>
+        cell ({r}, {c}) · <span className="text-frost">{TILE_NAMES[tile]}</span>
       </span>
       <span>
-        V = <span className="text-rose">{fmt(agent.values()[state])}</span>
+        V = <span className="text-blush">{fmt(agent.values()[state])}</span>
       </span>
       {q && (
         <span>
           Q = {ACTIONS.map((a, i) => (
             <span key={a} className="mr-1.5">
-              {a[0]}:<span className="text-white">{fmt(q[i])}</span>
+              {a[0]}:<span className="text-frost">{fmt(q[i])}</span>
             </span>
           ))}
         </span>
@@ -336,7 +338,7 @@ function Readout({ engine, index, state }: { engine: LabEngine; index: number; s
       <span>
         π = {ACTIONS.map((a, i) => (
           <span key={a} className="mr-1.5">
-            {a[0]}:<span className="text-white">{pi[i].toFixed(2)}</span>
+            {a[0]}:<span className="text-frost">{pi[i].toFixed(2)}</span>
           </span>
         ))}
       </span>
@@ -350,7 +352,7 @@ function WorldEditor({ engine, brush, setBrush }: { engine: LabEngine; brush: Ti
   const cols = world.layout[0].length;
   return (
     <div className="space-y-3 rounded-lg border border-line bg-ink/60 p-3">
-      <p className="text-[11px] text-mist">Pick a tile, then click or drag on the grid (2D or 3D).</p>
+      <p className="text-[11px] text-steel">Pick a tile, then click or drag on the grid (2D or 3D).</p>
       <div className="flex flex-wrap gap-1.5">
         {TILES.map((t) => (
           <Chip key={t} active={brush === t} onClick={() => setBrush(t)}>
@@ -375,10 +377,10 @@ function WorldEditor({ engine, brush, setBrush }: { engine: LabEngine; brush: Ti
 function NumberField({ label, value, onChange, min, max, step = 1 }: { label: string; value: number; onChange: (v: number) => void; min?: number; max?: number; step?: number }) {
   return (
     <label className="space-y-1">
-      <span className="block text-mist">{label}</span>
+      <span className="block text-steel">{label}</span>
       <input
         type="number"
-        className="w-full rounded border border-line bg-panel px-2 py-1 text-white"
+        className="w-full rounded border border-line bg-raised px-2 py-1 text-frost"
         value={value}
         min={min}
         max={max}
@@ -395,7 +397,7 @@ function NumberField({ label, value, onChange, min, max, step = 1 }: { label: st
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="panel space-y-3 p-4">
-      <h3 className="eyebrow text-rose/80">{title}</h3>
+      <h3 className="eyebrow text-frost">{title}</h3>
       {children}
     </div>
   );
@@ -421,10 +423,10 @@ function Btn({
   className?: string;
 }) {
   const look = primary
-    ? 'border-crimson bg-crimson text-black shadow-[0_0_16px_rgba(220,20,60,0.45)] hover:bg-crimson/90'
+    ? 'border-crimson bg-crimson text-frost hover:border-flare hover:bg-flare'
     : active
-      ? 'border-crimson/70 bg-crimson/10 text-rose'
-      : 'border-line bg-panel text-bone hover:border-crimson/50 hover:text-rose';
+      ? 'border-flare/70 bg-crimson/10 text-blush'
+      : 'border-line bg-raised text-frost hover:border-flare/60 hover:text-blush';
   return (
     <button
       type="button"
@@ -446,8 +448,8 @@ function Chip({ children, active, onClick, title }: { children: React.ReactNode;
       onClick={onClick}
       title={title}
       aria-pressed={active}
-      className={`rounded-full border px-2.5 py-1 font-mono text-[11px] transition ${
-        active ? 'border-crimson bg-crimson/15 text-rose' : 'border-line text-mist hover:border-crimson/40 hover:text-bone'
+      className={`rounded-md border px-2.5 py-1 text-xs transition ${
+        active ? 'border-crimson bg-crimson/20 text-blush' : 'border-line text-steel hover:border-flare/50 hover:text-frost'
       }`}
     >
       {children}
@@ -458,14 +460,14 @@ function Chip({ children, active, onClick, title }: { children: React.ReactNode;
 function Segmented<T extends string>({ value, options, onChange, icon }: { value: T; options: readonly (readonly [T, string])[]; onChange: (v: T) => void; icon?: React.ReactNode }) {
   return (
     <div className="flex items-center rounded-md border border-line bg-ink/60 p-0.5" role="group">
-      {icon && <span className="px-1.5 text-mist">{icon}</span>}
+      {icon && <span className="px-1.5 text-steel">{icon}</span>}
       {options.map(([v, label]) => (
         <button
           key={v}
           type="button"
           aria-pressed={value === v}
           onClick={() => onChange(v)}
-          className={`rounded px-2.5 py-1 font-mono text-xs transition ${value === v ? 'bg-crimson/15 text-rose' : 'text-mist hover:text-bone'}`}
+          className={`rounded px-2.5 py-1 text-xs transition ${value === v ? 'bg-crimson/25 text-blush' : 'text-steel hover:text-frost'}`}
         >
           {label}
         </button>
@@ -476,7 +478,7 @@ function Segmented<T extends string>({ value, options, onChange, icon }: { value
 
 function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
-    <label className="flex cursor-pointer items-center gap-1.5 px-1 font-mono text-xs text-mist">
+    <label className="flex cursor-pointer items-center gap-1.5 px-1 text-[13px] text-steel">
       <input type="checkbox" className="accent-crimson" checked={checked} onChange={(e) => onChange(e.target.checked)} />
       {label}
     </label>

@@ -6,7 +6,7 @@
  */
 import { useEffect, useRef } from 'react';
 import { MOVES, type Tile } from '@/rl/grid';
-import { C, css, fmt, mix, valueScale, type RGB } from './colors';
+import { C, css, fmt, inkOn, mix, valueScale, type RGB } from './colors';
 import type { LabEngine } from './engine';
 import type { ViewOptions } from './view';
 
@@ -136,6 +136,8 @@ function drawGrid(
   const qs = Q ? valueScale(Q.flatMap((q, s) => (live(s) ? Array.from(q) : [])), () => true) : null;
   const gap = Math.max(1, cell * 0.06);
   const k = cell / 60;
+  // A canvas does not resolve CSS variables in a font.
+  const mono = getComputedStyle(document.documentElement).getPropertyValue('--font-jetbrains') || 'monospace';
 
   for (let s = 0; s < env.nStates; s++) {
     const [r, c] = env.toCell(s);
@@ -146,15 +148,16 @@ function drawGrid(
 
     // Base tile
     let base: RGB = C.tile;
-    if (t === '#') base = C.wall;
-    else if (t === 'C') base = [14, 40, 48];
+    // A wall is not a state: a hole in the board, so it never looks like a low value.
+    if (t === '#') base = C.ink;
+    else if (t === 'C') base = [34, 56, 70];
     else if (!crowd && !brush && options.layer === 'values' && live(s)) base = vs.color(V[s]);
     ctx.fillStyle = css(base);
     roundRect(ctx, inner.x, inner.y, inner.w, inner.h, cell * 0.08);
     ctx.fill();
 
     if (t === '#') {
-      ctx.strokeStyle = css(mix(C.wall, C.crimson, 0.3), 0.8);
+      ctx.strokeStyle = css(C.steel, 0.4);
       ctx.lineWidth = 1;
       ctx.stroke();
     }
@@ -204,27 +207,28 @@ function drawGrid(
       ctx.restore();
     } else if (t === 'H') {
       ctx.save();
-      ctx.shadowColor = css(C.cyan);
+      ctx.shadowColor = css(C.ice);
       ctx.shadowBlur = 14 * k;
-      ctx.strokeStyle = css(C.cyan);
+      ctx.strokeStyle = css(C.ice);
       ctx.lineWidth = Math.max(2, 4 * k);
       ctx.beginPath();
       ctx.arc(cx, cy, cell * 0.28, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     } else if (t === 'S') {
-      ctx.strokeStyle = css(C.violet, 0.9);
+      ctx.strokeStyle = css(C.frost, 0.9);
       ctx.lineWidth = Math.max(1.5, 2.5 * k);
       roundRect(ctx, inner.x + 1, inner.y + 1, inner.w - 2, inner.h - 2, cell * 0.08);
       ctx.stroke();
     }
 
-    // Value label
+    // Value label, in the corner: paths and arrows run through the middle.
     if (options.labels && !crowd && !brush && live(s) && cell >= 38 && options.layer === 'values') {
-      ctx.fillStyle = css(C.white, 0.75);
-      ctx.font = `${Math.round(Math.max(9, 11 * k))}px var(--font-jetbrains), monospace`;
-      ctx.textAlign = 'center';
-      ctx.fillText(fmt(V[s]), cx, y + cell - 7 * k);
+      const size = Math.round(Math.min(15, Math.max(9, 11 * k)));
+      ctx.fillStyle = css(inkOn(base), 0.8);
+      ctx.font = `${size}px ${mono}`;
+      ctx.textAlign = 'left';
+      ctx.fillText(fmt(V[s]), inner.x + size * 0.6, inner.y + size * 1.4);
     }
 
     // Policy arrows: the greedy actions
@@ -232,7 +236,7 @@ function drawGrid(
       const p = pi[s];
       const best = Math.max(...p);
       if (best > Math.min(...p) + 1e-9) {
-        for (let a = 0; a < 4; a++) if (p[a] >= best - 1e-9) arrow(ctx, cx, cy, a, cell);
+        for (let a = 0; a < 4; a++) if (p[a] >= best - 1e-9) arrow(ctx, cx, cy, a, cell, inkOn(Q && qs ? qs.color(Q[s][a]) : base));
       }
     }
   }
@@ -241,8 +245,8 @@ function drawGrid(
   const trail = crowd || brush ? [] : options.trail ? engine.trail(index) : [];
   if (trail.length > 1) {
     ctx.save();
-    ctx.strokeStyle = css(C.violet, 0.85);
-    ctx.shadowColor = css(C.violet);
+    ctx.strokeStyle = css(C.frost, 0.85);
+    ctx.shadowColor = css(C.ink);
     ctx.shadowBlur = 8 * k;
     ctx.lineWidth = Math.max(1.5, 3 * k);
     ctx.lineJoin = 'round';
@@ -270,11 +274,12 @@ function drawGrid(
     const jy = many ? (hash(i * 2 + 7) - 0.5) * 0.62 : 0;
     const px = x0 + (m.col + 0.5 + jx) * cell;
     const py = y0 + (m.row + 0.5 + jy) * cell;
-    const color = m.fate === 'goal' ? C.gold : m.fate === 'hole' ? mix(C.cyan, C.ink, 0.4) : accent;
+    const color = m.fate === 'goal' ? C.gold : m.fate === 'hole' ? mix(C.ice, C.ink, 0.4) : accent;
     const rad = many ? Math.max(2.2, cell * 0.075) : cell * 0.2;
-    ctx.fillStyle = css(color, 0.22);
+    // A dark ring keeps the agent visible on tiles of its own colour.
+    ctx.fillStyle = css(C.ink, many ? 0.55 : 0.75);
     ctx.beginPath();
-    ctx.arc(px, py, rad * 2, 0, Math.PI * 2);
+    ctx.arc(px, py, rad * 1.45, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = css(color);
     ctx.beginPath();
@@ -283,15 +288,15 @@ function drawGrid(
   });
 }
 
-function arrow(ctx: CanvasRenderingContext2D, cx: number, cy: number, a: number, cell: number) {
+function arrow(ctx: CanvasRenderingContext2D, cx: number, cy: number, a: number, cell: number, color: RGB) {
   const [dr, dc] = MOVES[a];
   const len = cell * 0.3;
   const ex = cx + dc * len;
   const ey = cy + dr * len;
   const sx = cx - dc * len * 0.35;
   const sy = cy - dr * len * 0.35;
-  ctx.strokeStyle = css(C.white, 0.92);
-  ctx.fillStyle = css(C.white, 0.92);
+  ctx.strokeStyle = css(color, 0.92);
+  ctx.fillStyle = css(color, 0.92);
   ctx.lineWidth = Math.max(1.5, cell * 0.045);
   ctx.beginPath();
   ctx.moveTo(sx, sy);
@@ -311,7 +316,7 @@ function hatch(ctx: CanvasRenderingContext2D, r: { x: number; y: number; w: numb
   ctx.beginPath();
   ctx.rect(r.x, r.y, r.w, r.h);
   ctx.clip();
-  ctx.strokeStyle = css(C.cyan, 0.6);
+  ctx.strokeStyle = css(C.ice, 0.6);
   ctx.lineWidth = Math.max(1, cell * 0.03);
   const step = cell * 0.18;
   for (let d = -r.h; d < r.w; d += step) {

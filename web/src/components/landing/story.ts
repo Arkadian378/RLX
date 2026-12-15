@@ -11,6 +11,7 @@ import { makeAgent } from '@/rl/registry';
 import { Trainer, rollout } from '@/rl/trainer';
 import { Rng } from '@/rl/random';
 import { ValueIteration } from '@/rl/algorithms/dp';
+import { buildMind, type Mind } from './mind';
 
 // ------------------------------------------------------------------ helpers
 export const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
@@ -26,6 +27,9 @@ export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 export const LENGTH = 13;
 
 export const T = {
+  /** The mind comes apart and lands on the maze, then fades into the tiles. */
+  unfold: [0.06, 1.05],
+  forget: [1.0, 1.5],
   wander: [0.95, 2.3],
   wanderFade: [2.4, 2.8],
   sweeps: [2.6, 4.7],
@@ -60,7 +64,7 @@ const [lx, , lz] = WORLD.lake;
 
 /** The camera path: one continuous curve through these shots. */
 export const SHOTS: Shot[] = [
-  { u: 0, focus: [mx, 0, mz], yaw: 0, pitch: 62, dist: 27 },
+  { u: 0, focus: [mx, 4.5, mz], yaw: 0, pitch: 7, dist: 19 },
   { u: 1.0, focus: [mx, 0, mz], yaw: -18, pitch: 50, dist: 17 },
   { u: 2.4, focus: [mx, 0, mz], yaw: 12, pitch: 46, dist: 15.5 },
   { u: 3.8, focus: [mx, 0.4, mz], yaw: 32, pitch: 36, dist: 15 },
@@ -131,6 +135,7 @@ const MAZE = [
 export type Fate = 'goal' | 'hole' | 'time';
 
 export interface Story {
+  mind: Mind;
   maze: {
     env: GridEnv;
     /** V after 0, 1, 2, ... sweeps of Value Iteration, until it stops changing. */
@@ -167,6 +172,13 @@ export function buildStory(): Story {
   }
   const path = rollout(maze.clone(2), vi, true).states;
 
+  // The mind: the same maze, with enough time to find the goal by chance the first time.
+  const { rows, cols } = maze;
+  const mind = buildMind(new GridEnv({ layout: MAZE, rewards: { step: 0, goal: 1 }, maxSteps: 5000, name: 'Maze' }, 4), (s) => {
+    const [r, c] = maze.toCell(s);
+    return [WORLD.maze[0] + c - (cols - 1) / 2, 0.2, WORLD.maze[2] + r - (rows - 1) / 2];
+  });
+
   const rng = new Rng(11);
   const walker = maze.clone(3);
   const wander = [walker.reset()];
@@ -199,6 +211,7 @@ export function buildStory(): Story {
   });
 
   return {
+    mind,
     maze: { env: maze, sweeps, pi: vi.pi, path, wander },
     cliff: { env: makeEnv('cliffwalking'), q: learn('q_learning'), sarsa: learn('sarsa') },
     lake: { env: patient, V: plan.V, runs, steps: Math.max(...runs.map((r) => r.states.length)) },

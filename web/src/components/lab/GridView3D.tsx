@@ -12,9 +12,10 @@ import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
-import { Bloom, EffectComposer, Vignette } from '@react-three/postprocessing';
+import { Bloom, EffectComposer } from '@react-three/postprocessing';
 import { MOVES, type Tile } from '@/rl/grid';
-import { C, type RGB, valueScale } from './colors';
+import { DotField, GROUND, Goal, tileFace } from '@/components/scene/look';
+import { C, inkOn, light, type RGB, valueScale } from './colors';
 import type { LabEngine } from './engine';
 import type { ViewOptions } from './view';
 
@@ -39,13 +40,13 @@ export default function GridView3D(props: Props) {
         gl={{ antialias: true, powerPreference: 'high-performance' }}
         onPointerLeave={() => props.onHover(null)}
       >
-        <color attach="background" args={['#000000']} />
-        <fog attach="fog" args={['#000000', span * 1.6, span * 4]} />
-        <ambientLight intensity={0.35} />
+        <color attach="background" args={[GROUND]} />
+        <fog attach="fog" args={[GROUND, span * 1.6, span * 4]} />
+        <ambientLight intensity={0.7} />
         <directionalLight position={[span, span * 2, span * 0.6]} intensity={1.4} />
-        <pointLight position={[-span, span, -span]} intensity={40} color="#DC143C" distance={span * 4} />
+        <pointLight position={[-span, span, -span]} intensity={40} color="#C1123F" distance={span * 4} />
         <World {...props} />
-        <Floor span={span} />
+        <DotField size={span * 4} position={[0, -0.02, 0]} shift={span % 2 ? 0.5 : 0} />
         <OrbitControls
           makeDefault
           enableRotate={!props.brush}
@@ -55,17 +56,10 @@ export default function GridView3D(props: Props) {
           maxPolarAngle={1.35}
         />
         <EffectComposer>
-          <Bloom mipmapBlur intensity={1.15} luminanceThreshold={0.22} luminanceSmoothing={0.25} />
-          <Vignette eskil={false} offset={0.25} darkness={0.75} />
+          <Bloom mipmapBlur intensity={0.8} luminanceThreshold={0.32} luminanceSmoothing={0.3} />
         </EffectComposer>
       </Canvas>
     </div>
-  );
-}
-
-function Floor({ span }: { span: number }) {
-  return (
-    <gridHelper args={[span * 3, span * 3, '#2A1446', '#110A1E']} position={[0, -0.02, 0]} />
   );
 }
 
@@ -102,7 +96,7 @@ function World({ engine, index, options, accent, brush, onHover }: Props) {
   const trail = useMemo(() => {
     const geom = new THREE.BufferGeometry();
     geom.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3 * 4000), 3));
-    const mat = new THREE.LineBasicMaterial({ color: new THREE.Color(2.0, 0.22, 0.4), toneMapped: false, transparent: true, opacity: 0.9 });
+    const mat = new THREE.LineBasicMaterial({ color: new THREE.Color(...light(C.frost, 0.95)), toneMapped: false, transparent: true, opacity: 0.9 });
     return new THREE.Line(geom, mat);
   }, []);
 
@@ -135,29 +129,27 @@ function World({ engine, index, options, accent, brush, onHover }: Props) {
       const t = env.tile(s);
       let target = BASE;
       let side: RGB = C.tile;
-      let top: RGB = [24, 12, 32];
+      let top: RGB = [37, 43, 56];
       let glow = 1;
       if (t === '#') {
         target = WALL;
-        side = [20, 10, 32];
-        top = [66, 30, 104];
-        glow = 0.9;
+        side = C.slate;
+        top = C.wall;
       } else if (t === 'H') {
         target = 0.03;
-        side = [6, 6, 10];
-        top = [16, 18, 26];
+        side = C.ink;
+        top = C.ink;
       } else if (t === 'G') {
         target = BASE;
-        top = [120, 90, 20];
+        top = [96, 78, 44];
       } else if (t === 'C') {
         target = 0.05;
-        side = [8, 22, 28];
-        top = [26, 72, 84];
-        glow = 0.8;
+        side = [22, 34, 44];
+        top = [44, 78, 98];
       } else if (showValues && pane.trainer.count > 0) {
         target = BASE + RISE * vs.height(V[s]);
         top = vs.color(V[s]);
-        side = [top[0] * 0.35, top[1] * 0.35, top[2] * 0.35];
+        side = [top[0] * 0.45, top[1] * 0.45, top[2] * 0.45];
         glow = 1;
       }
       const h = heights[s] + (target - heights[s]) * ease;
@@ -181,11 +173,13 @@ function World({ engine, index, options, accent, brush, onHover }: Props) {
         _q.setFromAxisAngle(_up, Math.atan2(dc, dr)).multiply(_qx);
         _m.compose(_p.set(x + dc * 0.2, h + 0.06, z + dr * 0.2), _q, on ? _s.set(1, 1, 1) : _s.set(0, 0, 0));
         arrows.current.setMatrixAt(s * 4 + a, _m);
+        if (on) arrows.current.setColorAt(s * 4 + a, toColor(inkOn(top)));
       }
     }
     tiles.current.instanceMatrix.needsUpdate = true;
     tops.current.instanceMatrix.needsUpdate = true;
     arrows.current.instanceMatrix.needsUpdate = true;
+    if (arrows.current.instanceColor) arrows.current.instanceColor.needsUpdate = true;
     if (tiles.current.instanceColor) tiles.current.instanceColor.needsUpdate = true;
     if (tops.current.instanceColor) tops.current.instanceColor.needsUpdate = true;
 
@@ -210,8 +204,8 @@ function World({ engine, index, options, accent, brush, onHover }: Props) {
       const y = heightAt(m.row, m.col) + size + (m.fate === 'hole' ? -0.25 : 0.02);
       _m.compose(_p.set(x, y, z), _q.identity(), _s.set(size, size, size));
       orbs.current.setMatrixAt(i, _m);
-      const color = m.fate === 'goal' ? C.gold : m.fate === 'hole' ? C.cyan : accent;
-      orbs.current.setColorAt(i, toColor(color, m.fate === 'hole' ? 0.6 : 2.2));
+      const color = m.fate === 'goal' ? C.gold : m.fate === 'hole' ? C.ice : accent;
+      orbs.current.setColorAt(i, toColor(color, m.fate === 'hole' ? 0.6 : 1.4));
     }
     orbs.current.instanceMatrix.needsUpdate = true;
     if (orbs.current.instanceColor) orbs.current.instanceColor.needsUpdate = true;
@@ -256,11 +250,11 @@ function World({ engine, index, options, accent, brush, onHover }: Props) {
       </instancedMesh>
       <instancedMesh ref={tops} args={[undefined, undefined, nStates]} raycast={() => null}>
         <planeGeometry args={[1, 1]} />
-        <meshBasicMaterial toneMapped={false} />
+        <meshBasicMaterial map={tileFace()} alphaTest={0.5} toneMapped={false} />
       </instancedMesh>
       <instancedMesh ref={arrows} args={[undefined, undefined, nStates * 4]} raycast={() => null}>
         <coneGeometry args={[0.09, 0.26, 10]} />
-        <meshBasicMaterial color={[1.6, 1.3, 1.35]} toneMapped={false} />
+        <meshBasicMaterial toneMapped={false} />
       </instancedMesh>
       <instancedMesh ref={orbs} args={[undefined, undefined, 100]} raycast={() => null}>
         <sphereGeometry args={[1, 20, 14]} />
@@ -270,7 +264,7 @@ function World({ engine, index, options, accent, brush, onHover }: Props) {
       {goals.map((s) => {
         const [r, c] = env.toCell(s);
         const [x, z] = pos(r, c);
-        return <Goal key={s} position={[x, BASE + RISE + 0.45, z]} />;
+        return <Goal key={s} position={[x, BASE + RISE + 0.45, z]} spin />;
       })}
       {holes.map((s) => {
         const [r, c] = env.toCell(s);
@@ -278,32 +272,11 @@ function World({ engine, index, options, accent, brush, onHover }: Props) {
         return (
           <mesh key={s} position={[x, 0.06, z]} rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}>
             <torusGeometry args={[0.3, 0.035, 10, 40]} />
-            <meshBasicMaterial color={[0.3, 1.4, 1.7]} toneMapped={false} />
+            <meshBasicMaterial color={light(C.ice, 1.5)} toneMapped={false} />
           </mesh>
         );
       })}
       <StartRing position={pos(...env.toCell(start))} heights={heightsRef} state={start} />
-    </group>
-  );
-}
-
-/** The goal: a gold beacon above every tile, with a beam down to its cell. */
-function Goal({ position }: { position: [number, number, number] }) {
-  const ref = useRef<THREE.Mesh>(null);
-  useFrame(({ clock }) => {
-    if (ref.current) ref.current.rotation.y = clock.elapsedTime * 0.8;
-  });
-  const [x, y, z] = position;
-  return (
-    <group raycast={() => null}>
-      <mesh ref={ref} position={position} raycast={() => null}>
-        <octahedronGeometry args={[0.24]} />
-        <meshBasicMaterial color={[2.4, 1.7, 0.45]} toneMapped={false} />
-      </mesh>
-      <mesh position={[x, y / 2, z]} raycast={() => null}>
-        <cylinderGeometry args={[0.025, 0.025, y, 8]} />
-        <meshBasicMaterial color={[1.6, 1.1, 0.3]} toneMapped={false} transparent opacity={0.55} />
-      </mesh>
     </group>
   );
 }
@@ -317,7 +290,7 @@ function StartRing({ position, heights, state }: { position: readonly [number, n
   return (
     <mesh ref={ref} position={[position[0], BASE + 0.01, position[1]]} rotation={[-Math.PI / 2, 0, Math.PI / 4]} raycast={() => null}>
       <ringGeometry args={[0.55, 0.62, 4, 1]} />
-      <meshBasicMaterial color={[1.6, 0.18, 0.36]} toneMapped={false} />
+      <meshBasicMaterial color={light(C.frost, 0.9)} toneMapped={false} />
     </mesh>
   );
 }

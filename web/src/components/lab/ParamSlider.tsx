@@ -17,9 +17,9 @@ export default function ParamSlider({ spec, value, onChange }: { spec: ParamSpec
   const fill = `${(100 * (x - min)) / (max - min)}%`;
   return (
     <div className="space-y-1.5" title={spec.hint}>
-      <label htmlFor={id} className="flex items-baseline justify-between font-mono text-xs">
-        <span className="text-mist">{spec.label}</span>
-        <span className="text-rose">{fmtParam(spec, value)}</span>
+      <label htmlFor={id} className="flex items-baseline justify-between text-[13px]">
+        <span className="text-frost">{spec.label}</span>
+        <span className="font-mono text-xs text-blush">{fmtParam(spec, value)}</span>
       </label>
       <input
         id={id}
@@ -32,7 +32,7 @@ export default function ParamSlider({ spec, value, onChange }: { spec: ParamSpec
         style={{ ['--fill' as string]: fill }}
         onChange={(e) => onChange(fromSlider(Number(e.target.value)))}
       />
-      <p className="text-[11px] leading-snug text-mist/70">{spec.hint}</p>
+      <p className="text-[11px] leading-snug text-steel">{spec.hint}</p>
     </div>
   );
 }

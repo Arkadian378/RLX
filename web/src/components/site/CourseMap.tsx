@@ -7,7 +7,7 @@
  */
 import { useState } from 'react';
 import Link from 'next/link';
-import { ALGORITHMS, FAMILIES } from '@/rl/registry';
+import { FAMILIES, LESSONS } from '@/rl/registry';
 
 const W = 1200;
 const H = 600;
@@ -33,15 +33,13 @@ interface Node {
   href?: string;
   /** Place in the book, for a family. */
   order?: number;
+  /** A lesson without its lab yet: drawn hollow, but it opens. */
   soon?: boolean;
 }
 
 const NODES: Node[] = FAMILIES.flatMap((f, i) => {
   const { hub, around } = PLACE[f.id];
-  // Families that are not built yet list their methods in `chapter`.
-  const items = f.soon
-    ? f.chapter.split(', ').map((label) => ({ id: `${f.id}-${label}`, label, href: undefined }))
-    : ALGORITHMS.filter((a) => a.family === f.id).map((a) => ({ id: a.id, label: a.name, href: `/learn/${a.id}` }));
+  const items = LESSONS.filter((a) => a.family === f.id).map((a) => ({ id: a.id, label: a.name, href: `/learn/${a.id}` }));
   return [
     { id: f.id, family: f.id, label: f.label, x: hub[0], y: hub[1], order: i + 1, soon: f.soon },
     ...items.map((item, k) => ({ ...item, id: `${f.id}/${item.id}`, family: f.id, x: around[k][0], y: around[k][1], soon: f.soon })),
@@ -110,7 +108,7 @@ export default function CourseMap() {
               strokeWidth={1.5}
               className={
                 n.soon
-                  ? 'fill-ink stroke-[#566175]'
+                  ? `fill-ink stroke-[#566175] ${n.order ? '' : 'transition-colors group-hover:fill-flare group-hover:stroke-flare'}`
                   : n.order
                     ? 'fill-crimson stroke-crimson'
                     : 'fill-frost stroke-frost transition-colors group-hover:fill-flare group-hover:stroke-flare'
@@ -129,7 +127,7 @@ export default function CourseMap() {
               stroke="var(--color-ink)"
               strokeWidth={5}
               paintOrder="stroke"
-              className={n.soon ? 'fill-steel' : n.order ? 'fill-frost' : 'fill-blush'}
+              className={n.soon ? `fill-steel ${n.order ? '' : 'group-hover:fill-blush'}` : n.order ? 'fill-frost' : 'fill-blush'}
             >
               {text.map((line, i) => (
                 <tspan key={line} x={n.x} y={n.y + r + 19 + i * 17}>

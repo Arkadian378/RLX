@@ -2,6 +2,7 @@
  * Every algorithm the site knows, with what the UI needs to show it:
  * where it sits in the book, its hyperparameters (and slider ranges), and the
  * update rule. To add an algorithm: write the class, then add one entry here.
+ * Lessons that wait for their class are in UPCOMING.
  */
 import type { Agent, Params } from './agent';
 import type { GridEnv } from './grid';
@@ -32,7 +33,7 @@ export interface FamilyInfo {
   id: string;
   label: string;
   chapter: string;
-  /** Not built yet: shown as "coming soon". */
+  /** Its lessons have a page, but no algorithm to run yet (see UPCOMING). */
   soon?: boolean;
 }
 
@@ -43,22 +44,26 @@ export const FAMILIES: FamilyInfo[] = [
   { id: 'td', label: 'Temporal-difference learning', chapter: 'S&B ch. 6' },
   { id: 'nstep', label: 'n-step bootstrapping', chapter: 'S&B ch. 7' },
   { id: 'planning', label: 'Planning and learning', chapter: 'S&B ch. 8' },
-  { id: 'deep', label: 'Deep reinforcement learning', chapter: 'DQN, REINFORCE, A2C, PPO', soon: true },
-  { id: 'marl', label: 'Multi-agent reinforcement learning', chapter: 'Independent learners, CTDE, value decomposition', soon: true },
+  { id: 'deep', label: 'Deep reinforcement learning', chapter: 'S&B ch. 13 and research papers', soon: true },
+  { id: 'marl', label: 'Multi-agent reinforcement learning', chapter: 'Research papers', soon: true },
 ];
 
-export interface AlgorithmInfo {
+/** What every lesson has, whether or not its algorithm runs yet. */
+export interface LessonInfo {
   id: string;
   name: string;
   family: string;
   reference: string;
-  kind: Kind;
-  /** What one training step is called. */
-  unit: string;
   /** One line under the name: what it is, not how to understand it (that is the card). */
   summary: string;
   /** The update rule, in TeX. */
   rule: string;
+}
+
+export interface AlgorithmInfo extends LessonInfo {
+  kind: Kind;
+  /** What one training step is called. */
+  unit: string;
   params: ParamSpec[];
   /** Environment the page opens on. */
   defaultEnv: string;
@@ -237,6 +242,73 @@ export const ALGORITHMS: AlgorithmInfo[] = [
     make: tabular(DynaQ),
   },
 ];
+
+/**
+ * Lessons whose algorithm is not written yet: the page shows the rule and the
+ * explanation, without a lab. Once the class exists, move the entry to
+ * ALGORITHMS (and drop `soon` from the family when it is the last one).
+ */
+export const UPCOMING: LessonInfo[] = [
+  {
+    id: 'dqn',
+    name: 'DQN',
+    family: 'deep',
+    reference: 'Mnih et al. 2015',
+    summary: 'Q-learning with a neural network, a replay buffer and a target network.',
+    rule: '\\mathcal{L}(\\theta) = \\mathbb{E}_{(s,a,r,s\')\\sim\\mathcal{D}}\\Big[\\big(r + \\gamma \\max_{a\'} Q(s\',a\';\\theta^-) - Q(s,a;\\theta)\\big)^2\\Big]',
+  },
+  {
+    id: 'reinforce',
+    name: 'REINFORCE',
+    family: 'deep',
+    reference: 'S&B 13.3',
+    summary: 'Monte Carlo policy gradient: make the actions of good episodes more likely.',
+    rule: '\\theta \\leftarrow \\theta + \\alpha\\,\\gamma^t\\, G_t\\, \\nabla_\\theta \\ln \\pi(A_t\\mid S_t,\\theta)',
+  },
+  {
+    id: 'a2c',
+    name: 'A2C',
+    family: 'deep',
+    reference: 'Mnih et al. 2016',
+    summary: 'Advantage actor-critic: a learned value function judges the actions of the policy.',
+    rule: '\\begin{aligned}\\hat{A}_t &= R_{t+1} + \\gamma V(S_{t+1};w) - V(S_t;w) \\\\ \\theta &\\leftarrow \\theta + \\alpha\\, \\hat{A}_t\\, \\nabla_\\theta \\ln \\pi(A_t\\mid S_t,\\theta)\\end{aligned}',
+  },
+  {
+    id: 'ppo',
+    name: 'PPO',
+    family: 'deep',
+    reference: 'Schulman et al. 2017',
+    summary: 'Policy gradient that reuses each batch, with a clip on how far the policy can move.',
+    rule: '\\begin{aligned}L(\\theta) &= \\mathbb{E}_t\\Big[\\min\\big(\\rho_t \\hat{A}_t,\\ \\text{clip}(\\rho_t, 1-\\epsilon, 1+\\epsilon)\\,\\hat{A}_t\\big)\\Big] \\\\ \\rho_t &= \\tfrac{\\pi_\\theta(a_t\\mid s_t)}{\\pi_{\\text{old}}(a_t\\mid s_t)}\\end{aligned}',
+  },
+  {
+    id: 'independent_learners',
+    name: 'Independent learners',
+    family: 'marl',
+    reference: 'Tan 1993',
+    summary: 'Every agent runs its own Q-learning and treats the others as part of the world.',
+    rule: '\\begin{aligned}Q_i(o_i,a_i) &\\leftarrow Q_i(o_i,a_i) \\\\ &+ \\alpha\\,\\big[r_i + \\gamma \\max_{a\'} Q_i(o_i\',a\') - Q_i(o_i,a_i)\\big]\\end{aligned}',
+  },
+  {
+    id: 'centralised_critics',
+    name: 'Centralised critics',
+    family: 'marl',
+    reference: 'Lowe et al. 2017',
+    summary: 'Critics that see every agent while training; policies that act on their own observation.',
+    rule: '\\nabla_{\\theta_i} J = \\mathbb{E}\\big[\\nabla_{\\theta_i} \\log \\pi_i(a_i\\mid o_i)\\, Q_i^{\\pi}(\\mathbf{x}, a_1, \\dots, a_N)\\big]',
+  },
+  {
+    id: 'value_decomposition',
+    name: 'Value decomposition',
+    family: 'marl',
+    reference: 'Sunehag et al. 2018',
+    summary: 'One value for the team, learned as the sum of one value per agent.',
+    rule: '\\begin{aligned}\\mathcal{L} &= \\big(r + \\gamma \\max_{\\mathbf{a}\'} Q_{\\text{tot}}(\\boldsymbol{\\tau}\',\\mathbf{a}\') - Q_{\\text{tot}}(\\boldsymbol{\\tau},\\mathbf{a})\\big)^2 \\\\ Q_{\\text{tot}} &= \\textstyle\\sum_i Q_i(\\tau_i,a_i)\\end{aligned}',
+  },
+];
+
+/** Every page of the course, in order. */
+export const LESSONS: LessonInfo[] = [...ALGORITHMS, ...UPCOMING];
 
 /** Not a lesson of its own: the baseline you can compare any agent with. */
 export const RANDOM_BASELINE: AlgorithmInfo = {

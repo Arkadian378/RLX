@@ -8,9 +8,9 @@ import Markdown from '@/components/site/Markdown';
 import Tex from '@/components/site/Tex';
 import { explanation } from '@/lib/content';
 import { sourceUrl } from '@/lib/site';
-import { ALGORITHMS, FAMILIES, getAlgorithm } from '@/rl/registry';
+import { ALGORITHMS, FAMILIES, LESSONS } from '@/rl/registry';
 
-/** Where each algorithm lives in the repository, in both implementations. */
+/** Where each algorithm lives in the repository, in both implementations. Upcoming ones have no code yet. */
 const SOURCES: Record<string, [string, string]> = {
   bandits: ['python/rlx/algorithms/bandits/bandits.py', 'web/src/rl/algorithms/bandits.ts'],
   policy_evaluation: ['python/rlx/algorithms/dp/policy_iteration.py', 'web/src/rl/algorithms/dp.ts'],
@@ -25,25 +25,27 @@ const SOURCES: Record<string, [string, string]> = {
 };
 
 export function generateStaticParams() {
-  return ALGORITHMS.map((a) => ({ id: a.id }));
+  return LESSONS.map((a) => ({ id: a.id }));
 }
 
 export async function generateMetadata({ params }: PageProps<'/learn/[id]'>): Promise<Metadata> {
   const { id } = await params;
-  const info = getAlgorithm(id);
+  const info = LESSONS.find((a) => a.id === id);
   return info ? { title: info.name, description: info.summary } : {};
 }
 
 export default async function AlgorithmPage({ params }: PageProps<'/learn/[id]'>) {
   const { id } = await params;
-  const info = ALGORITHMS.find((a) => a.id === id);
+  const info = LESSONS.find((a) => a.id === id);
   if (!info) notFound();
+  /** The algorithm behind the lab; missing while the lesson is upcoming. */
+  const algorithm = ALGORITHMS.find((a) => a.id === id);
   const family = FAMILIES.find((f) => f.id === info.family);
   const text = await explanation(id);
-  const i = ALGORITHMS.indexOf(info);
-  const prev = ALGORITHMS[i - 1];
-  const next = ALGORITHMS[i + 1];
-  const [py, ts] = SOURCES[id];
+  const i = LESSONS.indexOf(info);
+  const prev = LESSONS[i - 1];
+  const next = LESSONS[i + 1];
+  const sources = SOURCES[id];
 
   return (
     <article className="mx-auto max-w-7xl px-5 py-14">
@@ -62,7 +64,7 @@ export default async function AlgorithmPage({ params }: PageProps<'/learn/[id]'>
         </div>
       </header>
 
-      <section className="mt-14 grid gap-10 lg:grid-cols-[minmax(0,1fr)_260px]">
+      <section className={`mt-14 grid gap-10 ${sources ? 'lg:grid-cols-[minmax(0,1fr)_260px]' : ''}`}>
         <div>
           {text ? (
             <Markdown source={text} />
@@ -71,25 +73,46 @@ export default async function AlgorithmPage({ params }: PageProps<'/learn/[id]'>
               <PenLine className="mt-0.5 shrink-0 text-blush" size={18} aria-hidden />
               <div>
                 <p className="font-semibold text-frost">The explanation is being written.</p>
-                <p className="mt-1 text-sm text-steel">Meanwhile the lab below is fully working: train the agent, move the sliders, and point at a cell to read what it believes.</p>
+                <p className="mt-1 text-sm text-steel">
+                  {algorithm
+                    ? 'Meanwhile the lab below is fully working: train the agent, move the sliders, and point at a cell to read what it believes.'
+                    : 'The box above already has its update rule.'}
+                </p>
               </div>
             </div>
           )}
         </div>
-        <aside className="space-y-3 text-sm">
-          <p className="eyebrow text-steel">Read the code</p>
-          <a href={sourceUrl(py)} target="_blank" rel="noreferrer" className="panel flex items-center gap-2 p-3 text-frost/80 hover:border-flare/60 hover:text-blush">
-            <FileCode2 size={14} /> Python reference
-          </a>
-          <a href={sourceUrl(ts)} target="_blank" rel="noreferrer" className="panel flex items-center gap-2 p-3 text-frost/80 hover:border-flare/60 hover:text-blush">
-            <FileCode2 size={14} /> TypeScript, running on this page
-          </a>
-        </aside>
+        {sources && (
+          <aside className="space-y-3 text-sm">
+            <p className="eyebrow text-steel">Read the code</p>
+            <a href={sourceUrl(sources[0])} target="_blank" rel="noreferrer" className="panel flex items-center gap-2 p-3 text-frost/80 hover:border-flare/60 hover:text-blush">
+              <FileCode2 size={14} /> Python reference
+            </a>
+            <a href={sourceUrl(sources[1])} target="_blank" rel="noreferrer" className="panel flex items-center gap-2 p-3 text-frost/80 hover:border-flare/60 hover:text-blush">
+              <FileCode2 size={14} /> TypeScript, running on this page
+            </a>
+          </aside>
+        )}
       </section>
 
       <section className="mt-16">
         <h2 className="mb-6 font-display text-3xl font-semibold tracking-[-0.02em] text-frost">Try it</h2>
-        {info.kind === 'bandit' ? <BanditLab /> : <Lab algorithm={info.id} />}
+        {!algorithm ? (
+          <div className="panel p-6">
+            <p className="font-semibold text-frost">The lab for {info.name} is not built yet.</p>
+            <p className="mt-1 text-sm text-steel">
+              Meanwhile, train the tabular methods in the{' '}
+              <Link href="/lab" className="text-blush underline underline-offset-4">
+                lab
+              </Link>
+              .
+            </p>
+          </div>
+        ) : algorithm.kind === 'bandit' ? (
+          <BanditLab />
+        ) : (
+          <Lab algorithm={algorithm.id} />
+        )}
       </section>
 
       <nav className="mt-20 grid gap-4 border-t border-line pt-8 sm:grid-cols-2">

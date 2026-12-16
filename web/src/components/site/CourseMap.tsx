@@ -20,8 +20,8 @@ const PLACE: Record<string, { hub: [number, number]; around: [number, number][] 
   td: { hub: [560, 270], around: [[520, 135], [640, 95], [710, 185]] },
   nstep: { hub: [700, 410], around: [[600, 505]] },
   planning: { hub: [845, 280], around: [[830, 140]] },
-  deep: { hub: [955, 430], around: [[835, 480], [900, 560], [1025, 560], [1085, 480]] },
-  marl: { hub: [1080, 270], around: [[975, 130], [1090, 95], [1130, 385]] },
+  deep: { hub: [955, 430], around: [[830, 455], [845, 540], [950, 565], [1050, 555], [1070, 465]] },
+  marl: { hub: [1080, 270], around: [[965, 130], [1065, 75], [1150, 160], [1140, 385]] },
 };
 
 interface Node {

@@ -10,11 +10,12 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import dynamic from 'next/dynamic';
 import { Box, Eye, Gamepad2, Pause, Play, RotateCcw, SkipForward, StepForward, Users, Pencil, FastForward } from 'lucide-react';
-import { ENV_PRESETS } from '@/rl/envs';
-import { ACTIONS, TILES, type Tile } from '@/rl/grid';
-import { ALGORITHMS, RANDOM_BASELINE } from '@/rl/registry';
+import { ENV_PRESETS, TEAM_PRESETS } from '@/rl/envs';
+import { TILES, type Tile } from '@/rl/grid';
+import { ALGORITHMS, RANDOM_BASELINE, getAlgorithm } from '@/rl/registry';
+import { SIGHT } from '@/rl/team';
 import Chart from './Chart';
-import { C, fmt, type RGB } from './colors';
+import { C, TEAM, css, fmt, type RGB } from './colors';
 import { LabEngine, SPEEDS } from './engine';
 import GridView2D from './GridView2D';
 import ParamSlider from './ParamSlider';
@@ -25,7 +26,8 @@ const GridView3D = dynamic(() => import('./GridView3D'), {
   loading: () => <div className="grid aspect-[4/3] w-full place-items-center font-mono text-xs text-steel">Loading 3D…</div>,
 });
 
-const GRID_ALGOS = [RANDOM_BASELINE, ...ALGORITHMS.filter((a) => a.kind !== 'bandit')];
+const GRID_ALGOS = [RANDOM_BASELINE, ...ALGORITHMS.filter((a) => a.kind === 'online' || a.kind === 'planning')];
+const TEAM_ALGOS = ALGORITHMS.filter((a) => a.kind === 'team');
 const TILE_NAMES: Record<Tile, string> = { S: 'start', '.': 'floor', '#': 'wall', G: 'goal', H: 'hole', C: 'cliff' };
 
 const accentOf = (algoId: string, rival: boolean): RGB => (algoId === 'random' ? C.steel : rival ? C.frost : C.flare);
@@ -34,11 +36,14 @@ interface LabProps {
   /** Fix the main algorithm (an algorithm's card). Free when omitted (/lab). */
   algorithm?: string;
   env?: string;
+  /** Free lab only: several agents instead of one. */
+  team?: boolean;
 }
 
-export default function Lab({ algorithm, env }: LabProps) {
-  const first = algorithm ?? 'q_learning';
-  const [engine] = useState(() => new LabEngine(env ?? GRID_ALGOS.find((a) => a.id === first)?.defaultEnv ?? 'gridworld', [first]));
+export default function Lab({ algorithm, env, team }: LabProps) {
+  const first = algorithm ?? (team ? 'value_decomposition' : 'q_learning');
+  const [engine] = useState(() => new LabEngine(env ?? getAlgorithm(first)?.defaultEnv ?? 'gridworld', [first]));
+  const presets = engine.team ? TEAM_PRESETS : ENV_PRESETS;
   useSyncExternalStore(engine.subscribe, engine.getVersion, engine.getVersion);
   useEffect(() => () => engine.dispose(), [engine]);
 
@@ -76,7 +81,7 @@ export default function Lab({ algorithm, env }: LabProps) {
       <aside className="space-y-4">
         <Section title="World">
           <div className="flex flex-wrap gap-1.5">
-            {ENV_PRESETS.map((p) => (
+            {presets.map((p) => (
               <Chip key={p.id} active={engine.worldId === p.id} onClick={() => engine.setWorld(p.id)} title={p.description}>
                 {p.label}
               </Chip>
@@ -84,7 +89,7 @@ export default function Lab({ algorithm, env }: LabProps) {
             {engine.worldId === 'custom' && <Chip active>Your world</Chip>}
           </div>
           <p className="text-xs leading-relaxed text-steel">
-            {ENV_PRESETS.find((p) => p.id === engine.worldId)?.description ?? 'A world you built. Agents restart whenever it changes.'}
+            {presets.find((p) => p.id === engine.worldId)?.description ?? 'A world you built. Agents restart whenever it changes.'}
           </p>
           <Btn onClick={() => setBrush(editing ? null : '#')} active={editing} icon={<Pencil size={14} />}>
             {editing ? 'Done editing' : 'Edit the world'}
@@ -109,7 +114,7 @@ export default function Lab({ algorithm, env }: LabProps) {
                       value={pane.info.id}
                       onChange={(e) => engine.setAlgorithm(i, e.target.value)}
                     >
-                      {GRID_ALGOS.map((a) => (
+                      {(engine.team ? TEAM_ALGOS : GRID_ALGOS).map((a) => (
                         <option key={a.id} value={a.id}>
                           {a.name}
                         </option>
@@ -118,7 +123,12 @@ export default function Lab({ algorithm, env }: LabProps) {
                   )}
                 </div>
                 <p className="text-xs text-steel">
-                  {pane.info.reference} · {pane.info.kind === 'planning' ? 'plans with the model' : 'learns from experience'}
+                  {pane.info.reference} ·{' '}
+                  {pane.info.kind === 'planning'
+                    ? 'plans with the model'
+                    : pane.info.kind === 'team'
+                      ? `${engine.nAgents} agents, each sees ${SIGHT} cells around`
+                      : 'learns from experience'}
                 </p>
                 {pane.info.params.map((spec) => (
                   <ParamSlider key={spec.key} spec={spec} value={pane.params[spec.key]} onChange={(v) => engine.setParam(i, spec.key, v)} />
@@ -148,7 +158,7 @@ export default function Lab({ algorithm, env }: LabProps) {
             </Btn>
             {!main.trainer.planning && (
               <Btn onClick={() => engine.trainEpisodes(100)} icon={<FastForward size={14} />} className="col-span-2">
-                +100 episodes at once
+                +100 episodes, fast
               </Btn>
             )}
           </div>
@@ -177,11 +187,13 @@ export default function Lab({ algorithm, env }: LabProps) {
               Watch the greedy policy
             </Btn>
             <Btn onClick={() => engine.crowd()} disabled={!!engine.notReady} icon={<Users size={14} />} title={engine.notReady ?? 'A hundred greedy episodes at once'}>
-              Send 100 agents
+              {engine.team ? 'Send 100 teams' : 'Send 100 agents'}
             </Btn>
-            <Btn onClick={() => (engine.play ? engine.stopPlay() : engine.startPlay())} active={!!engine.play} icon={<Gamepad2 size={14} />}>
-              {engine.play ? 'Stop playing' : 'Play it yourself'}
-            </Btn>
+            {!engine.team && (
+              <Btn onClick={() => (engine.play ? engine.stopPlay() : engine.startPlay())} active={!!engine.play} icon={<Gamepad2 size={14} />}>
+                {engine.play ? 'Stop playing' : 'Play it yourself'}
+              </Btn>
+            )}
           </div>
           {engine.notReady && <p className="text-xs text-steel">{engine.notReady}</p>}
           {engine.play && (
@@ -217,12 +229,23 @@ export default function Lab({ algorithm, env }: LabProps) {
           <Toggle label="policy" checked={view.arrows} onChange={(arrows) => setView({ ...view, arrows })} />
           <Toggle label="last episode" checked={view.trail} onChange={(trail) => setView({ ...view, trail })} />
           {view.dim === '2d' && <Toggle label="numbers" checked={view.labels} onChange={(labels) => setView({ ...view, labels })} />}
+          {engine.team && (
+            <div className="flex items-center gap-2 text-[13px] text-steel">
+              seen by
+              <Segmented
+                value={String(engine.eyes)}
+                options={Array.from({ length: engine.nAgents }, (_, i) => [String(i), `agent ${i + 1}`] as const)}
+                onChange={(i) => engine.setEyes(Number(i))}
+                icon={<span className="block h-2 w-2 rounded-full" style={{ background: css(TEAM[engine.eyes % TEAM.length]) }} />}
+              />
+            </div>
+          )}
           {view.dim === '3d' && <span className="ml-auto hidden font-mono text-[11px] text-steel sm:inline">drag to orbit · scroll to zoom</span>}
         </div>
 
         <div className={`grid gap-4 ${comparing ? 'md:grid-cols-2' : ''}`}>
           {engine.panes.map((pane, i) => (
-            <div key={`${i}-${pane.info.id}-${engine.world.layout.length}x${engine.world.layout[0].length}`} className="panel overflow-hidden">
+            <div key={`${i}-${pane.info.id}-${engine.nAgents}-${engine.world.layout.length}x${engine.world.layout[0].length}`} className="panel overflow-hidden">
               <PaneHud engine={engine} index={i} />
               <div className="viewport bg-ink" data-live={engine.running || !!engine.playback}>
                 <View
@@ -241,7 +264,7 @@ export default function Lab({ algorithm, env }: LabProps) {
 
         <div className="panel p-4">
           <Chart
-            title={main.trainer.planning ? 'Greedy-policy return per step (mean of 10 rollouts)' : 'Return per episode'}
+            title={main.trainer.planning ? 'Greedy-policy return per step (mean of 10 rollouts)' : engine.team ? 'Team return per episode' : 'Return per episode'}
             unit={main.info.unit}
             series={engine.panes.map((p, i) => ({
               label: p.info.name,
@@ -280,7 +303,9 @@ function PaneHud({ engine, index }: { engine: LabEngine; index: number }) {
       </div>
       {score ? (
         <div className="flex gap-3 font-mono text-xs">
-          <span className="text-gold">{score.goal} reached the goal</span>
+          <span className="text-gold">
+            {score.goal} {engine.team ? `of ${score.n} teams all home` : 'reached the goal'}
+          </span>
           {engine.world.layout.join('').includes('H') && <span className="text-ice">{score.fell} fell in</span>}
           {score.finished === score.n && <span className="text-steel">{score.out} ran out of steps</span>}
           {score.meanReturn !== null && <span className="text-frost/80">mean return {fmt(score.meanReturn)}</span>}
@@ -313,7 +338,8 @@ function Readout({ engine, index, state }: { engine: LabEngine; index: number; s
   if (state === null || state >= pane.env.nStates) {
     return <p className="px-4 py-2.5 font-mono text-[11px] text-steel">Point at a cell to read its values.</p>;
   }
-  const agent = pane.trainer.agent;
+  const agent = engine.beliefs(index);
+  const { actions } = engine;
   const [r, c] = pane.env.toCell(state);
   const tile = pane.env.tile(state);
   const q = agent.qValues()?.[state];
@@ -328,7 +354,7 @@ function Readout({ engine, index, state }: { engine: LabEngine; index: number; s
       </span>
       {q && (
         <span>
-          Q = {ACTIONS.map((a, i) => (
+          Q = {actions.map((a, i) => (
             <span key={a} className="mr-1.5">
               {a[0]}:<span className="text-frost">{fmt(q[i])}</span>
             </span>
@@ -336,7 +362,7 @@ function Readout({ engine, index, state }: { engine: LabEngine; index: number; s
         </span>
       )}
       <span>
-        π = {ACTIONS.map((a, i) => (
+        π = {actions.map((a, i) => (
           <span key={a} className="mr-1.5">
             {a[0]}:<span className="text-frost">{pi[i].toFixed(2)}</span>
           </span>
@@ -354,20 +380,28 @@ function WorldEditor({ engine, brush, setBrush }: { engine: LabEngine; brush: Ti
     <div className="space-y-3 rounded-lg border border-line bg-ink/60 p-3">
       <p className="text-[11px] text-steel">Pick a tile, then click or drag on the grid (2D or 3D).</p>
       <div className="flex flex-wrap gap-1.5">
-        {TILES.map((t) => (
+        {TILES.filter((t) => !engine.team || '.#'.includes(t)).map((t) => (
           <Chip key={t} active={brush === t} onClick={() => setBrush(t)}>
             {TILE_NAMES[t]}
           </Chip>
         ))}
       </div>
       <div className="grid grid-cols-2 gap-2 font-mono text-xs">
-        <NumberField label="rows" value={rows} min={2} max={16} onChange={(v) => engine.resize(v, cols)} />
-        <NumberField label="cols" value={cols} min={2} max={16} onChange={(v) => engine.resize(rows, v)} />
+        {!engine.team && (
+          <>
+            <NumberField label="rows" value={rows} min={2} max={16} onChange={(v) => engine.resize(v, cols)} />
+            <NumberField label="cols" value={cols} min={2} max={16} onChange={(v) => engine.resize(rows, v)} />
+          </>
+        )}
         <NumberField label="step reward" value={world.rewards.step} step={0.1} onChange={(v) => engine.editWorld({ rewards: { ...world.rewards, step: v } })} />
         <NumberField label="goal reward" value={world.rewards.goal} step={0.5} onChange={(v) => engine.editWorld({ rewards: { ...world.rewards, goal: v } })} />
-        <NumberField label="hole reward" value={world.rewards.hole} step={0.5} onChange={(v) => engine.editWorld({ rewards: { ...world.rewards, hole: v } })} />
-        <NumberField label="cliff reward" value={world.rewards.cliff} step={1} onChange={(v) => engine.editWorld({ rewards: { ...world.rewards, cliff: v } })} />
-        <NumberField label="slip" value={Number(world.slip.toFixed(3))} min={0} max={1} step={0.05} onChange={(v) => engine.editWorld({ slip: v })} />
+        {!engine.team && (
+          <>
+            <NumberField label="hole reward" value={world.rewards.hole} step={0.5} onChange={(v) => engine.editWorld({ rewards: { ...world.rewards, hole: v } })} />
+            <NumberField label="cliff reward" value={world.rewards.cliff} step={1} onChange={(v) => engine.editWorld({ rewards: { ...world.rewards, cliff: v } })} />
+            <NumberField label="slip" value={Number(world.slip.toFixed(3))} min={0} max={1} step={0.05} onChange={(v) => engine.editWorld({ slip: v })} />
+          </>
+        )}
         <NumberField label="step limit" value={world.maxSteps} min={1} max={5000} step={10} onChange={(v) => engine.editWorld({ maxSteps: v })} />
       </div>
     </div>
@@ -457,7 +491,7 @@ function Chip({ children, active, onClick, title }: { children: React.ReactNode;
   );
 }
 
-function Segmented<T extends string>({ value, options, onChange, icon }: { value: T; options: readonly (readonly [T, string])[]; onChange: (v: T) => void; icon?: React.ReactNode }) {
+export function Segmented<T extends string>({ value, options, onChange, icon }: { value: T; options: readonly (readonly [T, string])[]; onChange: (v: T) => void; icon?: React.ReactNode }) {
   return (
     <div className="flex items-center rounded-md border border-line bg-ink/60 p-0.5" role="group">
       {icon && <span className="px-1.5 text-steel">{icon}</span>}

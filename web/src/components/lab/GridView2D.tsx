@@ -6,7 +6,7 @@
  */
 import { useEffect, useRef } from 'react';
 import { MOVES, type Tile } from '@/rl/grid';
-import { C, css, fmt, inkOn, mix, valueScale, type RGB } from './colors';
+import { C, TEAM, css, fmt, inkOn, mix, valueScale, type RGB } from './colors';
 import type { LabEngine } from './engine';
 import type { ViewOptions } from './view';
 
@@ -127,7 +127,7 @@ function drawGrid(
   const { rows, cols } = env;
   const { cell, x0, y0 } = geometry(w, h, rows, cols);
   const crowd = engine.playback?.kind === 'crowd';
-  const agent = pane.trainer.agent;
+  const agent = engine.beliefs(index);
   const V = agent.values();
   const Q = options.layer === 'q' ? agent.qValues() : null;
   const pi = agent.policy();
@@ -137,6 +137,8 @@ function drawGrid(
   const gap = Math.max(1, cell * 0.06);
   const k = cell / 60;
   // A canvas does not resolve CSS variables in a font.
+  const colorOf = (i: number): RGB => (engine.team ? TEAM[i % TEAM.length] : accent);
+  const order = { S: 0, G: 0 }; // in a team, the first S and the first G belong to agent 1, and so on
   const mono = getComputedStyle(document.documentElement).getPropertyValue('--font-jetbrains') || 'monospace';
 
   for (let s = 0; s < env.nStates; s++) {
@@ -205,6 +207,12 @@ function drawGrid(
       ctx.closePath();
       ctx.fill();
       ctx.restore();
+      if (engine.team) {
+        ctx.strokeStyle = css(colorOf(order.G++));
+        ctx.lineWidth = Math.max(1.5, 3 * k);
+        roundRect(ctx, inner.x + 1, inner.y + 1, inner.w - 2, inner.h - 2, cell * 0.08);
+        ctx.stroke();
+      }
     } else if (t === 'H') {
       ctx.save();
       ctx.shadowColor = css(C.ice);
@@ -216,7 +224,7 @@ function drawGrid(
       ctx.stroke();
       ctx.restore();
     } else if (t === 'S') {
-      ctx.strokeStyle = css(C.frost, 0.9);
+      ctx.strokeStyle = engine.team ? css(colorOf(order.S++), 0.9) : css(C.frost, 0.9);
       ctx.lineWidth = Math.max(1.5, 2.5 * k);
       roundRect(ctx, inner.x + 1, inner.y + 1, inner.w - 2, inner.h - 2, cell * 0.08);
       ctx.stroke();
@@ -237,15 +245,26 @@ function drawGrid(
       const best = Math.max(...p);
       if (best > Math.min(...p) + 1e-9) {
         for (let a = 0; a < 4; a++) if (p[a] >= best - 1e-9) arrow(ctx, cx, cy, a, cell, inkOn(Q && qs ? qs.color(Q[s][a]) : base));
+        // "Stay", for the agents that can wait: a dot.
+        if (p.length > 4 && p[4] >= best - 1e-9) {
+          ctx.fillStyle = css(inkOn(base), 0.92);
+          ctx.beginPath();
+          ctx.arc(cx, cy, cell * 0.08, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
     }
   }
 
-  // Trail of the last episode
-  const trail = crowd || brush ? [] : options.trail ? engine.trail(index) : [];
-  if (trail.length > 1) {
+  // Trail of the last episode, one per agent
+  const trails = crowd || brush || !options.trail ? [] : engine.trails(index);
+  trails.forEach((trail, i) => {
+    if (trail.length < 2) return;
+    // Side by side in the corridors a team shares, instead of one on top of the other.
+    const side = (i - (trails.length - 1) / 2) * cell * 0.12;
     ctx.save();
-    ctx.strokeStyle = css(C.frost, 0.85);
+    ctx.translate(side, side);
+    ctx.strokeStyle = engine.team ? css(colorOf(i), 0.85) : css(C.frost, 0.85);
     ctx.shadowColor = css(C.ink);
     ctx.shadowBlur = 8 * k;
     ctx.lineWidth = Math.max(1.5, 3 * k);
@@ -263,18 +282,18 @@ function drawGrid(
     }
     ctx.stroke();
     ctx.restore();
-  }
+  });
 
   // Agents
   const markers = brush ? [] : engine.markers(index);
-  const many = markers.length > 1;
+  const many = crowd;
   markers.forEach((m, i) => {
     // Spread a crowd inside the cell so a hundred agents do not hide each other.
     const jx = many ? (hash(i * 2 + 1) - 0.5) * 0.62 : 0;
     const jy = many ? (hash(i * 2 + 7) - 0.5) * 0.62 : 0;
     const px = x0 + (m.col + 0.5 + jx) * cell;
     const py = y0 + (m.row + 0.5 + jy) * cell;
-    const color = m.fate === 'goal' ? C.gold : m.fate === 'hole' ? mix(C.ice, C.ink, 0.4) : accent;
+    const color = m.fate === 'goal' ? C.gold : m.fate === 'hole' ? mix(C.ice, C.ink, 0.4) : colorOf(m.agent);
     const rad = many ? Math.max(2.2, cell * 0.075) : cell * 0.2;
     // A dark ring keeps the agent visible on tiles of its own colour.
     ctx.fillStyle = css(C.ink, many ? 0.55 : 0.75);

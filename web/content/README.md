@@ -17,6 +17,4 @@ What works in these files:
 - Lists, links, `code`, code blocks and quotes.
 - `<!-- comments -->` for notes: they are never shown.
 
-Deep and multi-agent lessons have no lab yet: their page shows the rule and this file only.
-
 The update rule in the box at the top of each page, the one-line summary and the slider hints are in `src/rl/registry.ts`.

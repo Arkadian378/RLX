@@ -54,6 +54,15 @@ export abstract class Agent {
   }
 }
 
+/** The epsilon-greedy policy of one row of Q; tied best actions share the greedy mass. */
+export function epsilonGreedy(q: Float64Array, eps: number): Float64Array {
+  let best = -Infinity;
+  for (const v of q) best = Math.max(best, v);
+  let ties = 0;
+  for (const v of q) if (v === best) ties++;
+  return q.map((v) => eps / q.length + (v === best ? (1 - eps) / ties : 0));
+}
+
 /**
  * An agent backed by a Q table and an epsilon-greedy behaviour policy.
  * Most control algorithms only differ in how they update Q, so the table,
@@ -87,17 +96,9 @@ export class TabularAgent extends Agent {
     return this.greedyAction(state);
   }
 
-  /** pi(.|s) of the epsilon-greedy policy; tied best actions share the greedy mass. */
+  /** pi(.|s) of the epsilon-greedy policy. */
   actionProbs(state: number): Float64Array {
-    const q = this.Q[state];
-    let best = -Infinity;
-    for (const v of q) best = Math.max(best, v);
-    let ties = 0;
-    for (const v of q) if (v === best) ties++;
-    const eps = this.epsilon;
-    const probs = new Float64Array(this.nActions).fill(eps / this.nActions);
-    for (let a = 0; a < this.nActions; a++) if (q[a] === best) probs[a] += (1 - eps) / ties;
-    return probs;
+    return epsilonGreedy(this.Q[state], this.epsilon);
   }
 
   values(): Float64Array {

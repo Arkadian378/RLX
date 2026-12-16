@@ -4,7 +4,7 @@ import type { ParamSpec } from '@/rl/registry';
 import { useId } from 'react';
 
 const fmtParam = (spec: ParamSpec, v: number) =>
-  spec.log ? v.toExponential(0) : spec.step >= 1 ? String(Math.round(v)) : String(Number(v.toFixed(3)));
+  spec.log ? (spec.logStep ? String(Number(v.toPrecision(2))) : v.toExponential(0)) : spec.step >= 1 ? String(Math.round(v)) : String(Number(v.toFixed(3)));
 
 /** A hyperparameter slider. Logarithmic for tolerances, linear otherwise. */
 export default function ParamSlider({ spec, value, onChange }: { spec: ParamSpec; value: number; onChange: (v: number) => void }) {
@@ -27,7 +27,7 @@ export default function ParamSlider({ spec, value, onChange }: { spec: ParamSpec
         className="slider"
         min={min}
         max={max}
-        step={spec.log ? 1 : spec.step}
+        step={spec.log ? (spec.logStep ?? 1) : spec.step}
         value={x}
         style={{ ['--fill' as string]: fill }}
         onChange={(e) => onChange(fromSlider(Number(e.target.value)))}

@@ -71,7 +71,35 @@ export const ENV_PRESETS: EnvPreset[] = [
   },
 ];
 
-export const getPreset = (id: string) => ENV_PRESETS.find((p) => p.id === id);
+/** Worlds for several agents (see team.ts): the first S goes with the first G, reading row by row, and so on. */
+const teamRewards = { step: -0.1, goal: 1 };
+export const TEAM_PRESETS: EnvPreset[] = [
+  {
+    id: 'switch',
+    label: 'Switch',
+    description: 'Two agents, two rooms, one corridor a single cell wide: somebody has to wait. -0.1 per step until home, +1 for getting there.',
+    config: { name: 'Switch', layout: ['S.###.G', '.......', 'G.###.S'], rewards: teamRewards, maxSteps: 60 },
+  },
+  {
+    id: 'crossing',
+    label: 'Crossing',
+    description: 'Two roads, one crossing, and both agents reach it at the same moment.',
+    config: { name: 'Crossing', layout: ['##S##', '##.##', 'S...G', '##.##', '##G##'], rewards: teamRewards, maxSteps: 60 },
+  },
+  {
+    id: 'rushhour',
+    label: 'Rush hour',
+    description: 'Three agents and two corridors: two go one way, the third comes back the other.',
+    config: {
+      name: 'Rush hour',
+      layout: ['S..#..G', '.......', 'S..#..G', '.......', 'G..#..S'],
+      rewards: teamRewards,
+      maxSteps: 60,
+    },
+  },
+];
+
+export const getPreset = (id: string) => [...ENV_PRESETS, ...TEAM_PRESETS].find((p) => p.id === id);
 
 export function makeEnv(id: string, seed?: number): GridEnv {
   const preset = getPreset(id);

@@ -9,14 +9,19 @@
  */
 import type { Params } from '@/rl/agent';
 import { ENV_PRESETS, getPreset } from '@/rl/envs';
-import { GridEnv, type GridRewards, type Tile } from '@/rl/grid';
-import { defaultParams, getAlgorithm, makeAgent, type AlgorithmInfo } from '@/rl/registry';
+import { ACTIONS, GridEnv, type GridRewards, type Tile } from '@/rl/grid';
+import { defaultParams, getAlgorithm, makeAgent, makeTeamAgent, type AlgorithmInfo } from '@/rl/registry';
+import { TEAM_ACTIONS, TeamEnv, TeamTrainer, look } from '@/rl/team';
 import { Trainer, type Rollout } from '@/rl/trainer';
 
 export const CROWD = 100;
 const WATCH_STEP_MS = 140;
 const CROWD_STEP_MS = 90;
 const NOTIFY_MS = 50;
+/** Training time allowed in one frame, whatever the speed: networks are slower than tables. */
+const FRAME_MS = 10;
+/** The same for "+100 episodes, fast": there the visitor is waiting for the result, not watching. */
+const FAST_FRAME_MS = 30;
 
 /** Training speeds: what one notch of the speed slider means. */
 export const SPEEDS = [
@@ -37,9 +42,10 @@ export interface WorldConfig {
 export interface Pane {
   info: AlgorithmInfo;
   params: Params;
+  /** The map (for a team, the map everybody moves on). */
   env: GridEnv;
-  trainer: Trainer;
-  /** Greedy episodes being played back (one for "watch", a hundred for "crowd"). */
+  trainer: Trainer | TeamTrainer;
+  /** Greedy episodes being played back (one for "watch", a hundred for "crowd"); a team has one entry per agent in each. */
   playback: Rollout[] | null;
 }
 
@@ -51,6 +57,15 @@ export interface Marker {
   col: number;
   /** Where this marker's episode ended, once it has. */
   fate: 'goal' | 'hole' | 'cliff' | 'timeout' | null;
+  /** Which agent of the team it is; 0 when there is only one. */
+  agent: number;
+}
+
+/** What an agent believes in every cell: what the tiles and the arrows show. */
+export interface Beliefs {
+  values(): Float64Array;
+  policy(): Float64Array[];
+  qValues(): Float64Array[] | null;
 }
 
 export function worldFromPreset(id: string): WorldConfig {
@@ -74,6 +89,8 @@ export class LabEngine {
   running = false;
   speed = 2;
   playback: Playback = null;
+  /** In a team, whose beliefs the tiles show. */
+  eyes = 0;
   /** Manual control: the visitor is the agent. */
   play: { env: GridEnv; state: number; ret: number; done: boolean; trail: number[] } | null = null;
 
@@ -83,8 +100,13 @@ export class LabEngine {
   private lastFrame = 0;
   private carry = 0;
   private lastNotify = 0;
+  /** Episodes each pane has to reach before training stops by itself ("+100 episodes"). */
+  private target: number[] | null = null;
+  /** Several agents in the world instead of one: decided by the algorithms, which are all of the same kind. */
+  readonly team: boolean;
 
   constructor(worldId: string, algoIds: string[], seed = 0) {
+    this.team = algoIds.some((id) => getAlgorithm(id)?.kind === 'team');
     this.worldId = worldId;
     this.world = worldFromPreset(worldId);
     this.seed = seed;
@@ -123,6 +145,12 @@ export class LabEngine {
     const info = getAlgorithm(algoId);
     if (!info) throw new Error(`Unknown algorithm ${algoId}`);
     const p = { ...defaultParams(info), ...params };
+    if (this.team) {
+      const { layout, rewards, maxSteps } = this.world;
+      const teamEnv = new TeamEnv({ layout, rewards, maxSteps, name: this.worldId });
+      const agent = makeTeamAgent(algoId, teamEnv, p, this.seed);
+      return { info, params: agent.params, env: teamEnv.grid, trainer: new TeamTrainer(teamEnv, agent), playback: null };
+    }
     const env = this.makeEnv(this.seed);
     const agent = makeAgent(algoId, env, p, this.seed);
     return { info, params: agent.params, env, trainer: new Trainer(env, agent, this.seed), playback: null };
@@ -149,7 +177,9 @@ export class LabEngine {
     this.notify();
   }
 
-  setComparing(on: boolean, rivalId = 'random') {
+  setComparing(on: boolean) {
+    const main = this.panes[this.panes.length - 1].info.id;
+    const rivalId = !this.team ? 'random' : main === 'independent_learners' ? 'value_decomposition' : 'independent_learners';
     this.pause();
     this.playback = null;
     if (on && this.panes.length === 1) this.panes.unshift(this.makePane(rivalId));
@@ -158,6 +188,7 @@ export class LabEngine {
   }
 
   setWorld(worldId: string) {
+    this.eyes = 0;
     this.worldId = worldId;
     this.world = worldFromPreset(worldId);
     this.play = null;
@@ -178,6 +209,8 @@ export class LabEngine {
     const c = state % cols;
     const rows = this.world.layout.map((row) => row.split(''));
     if (rows[r][c] === tile) return;
+    // A team needs every start and its home: only floor and walls can change.
+    if (this.team && !('.#'.includes(rows[r][c]) && '.#'.includes(tile))) return;
     if (tile === 'S') {
       // One start: painting it somewhere moves it.
       for (const row of rows) for (let i = 0; i < row.length; i++) if (row[i] === 'S') row[i] = '.';
@@ -212,6 +245,7 @@ export class LabEngine {
 
   start() {
     if (this.allDone) return;
+    this.target = null;
     this.running = true;
     this.playback = null;
     this.play = null;
@@ -221,6 +255,7 @@ export class LabEngine {
 
   pause() {
     this.running = false;
+    this.target = null;
     this.notify();
   }
 
@@ -251,12 +286,11 @@ export class LabEngine {
     this.notify();
   }
 
-  /** Train `n` more episodes at once. */
+  /** Train `n` more episodes as fast as possible, a little every frame so the page stays alive. */
   trainEpisodes(n: number) {
-    this.pause();
-    this.playback = null;
-    for (const p of this.panes) p.trainer.runEpisodes(n);
-    this.notify();
+    const target = this.panes.map((p) => p.trainer.count + n);
+    this.start();
+    this.target = target;
   }
 
   private wake() {
@@ -278,24 +312,30 @@ export class LabEngine {
   };
 
   private advance(dt: number) {
+    const { target } = this;
     const planning = this.panes.some((p) => p.trainer.planning);
-    const rate = planning ? SPEEDS[this.speed].planning : SPEEDS[this.speed].online;
+    const rate = target ? Infinity : planning ? SPEEDS[this.speed].planning : SPEEDS[this.speed].online;
     if (rate === Infinity) {
       // Max speed: share a fixed budget of the frame between the panes.
-      const budget = 10 / this.panes.length;
-      for (const p of this.panes) p.trainer.runFor(budget);
+      const budget = target ? FAST_FRAME_MS : FRAME_MS;
+      const missing = this.panes.map((p, i) => (target ? Math.max(0, target[i] - p.trainer.count) : Infinity));
+      const busy = missing.filter((m) => m > 0).length;
+      this.panes.forEach((p, i) => missing[i] > 0 && p.trainer.runFor(budget / busy, missing[i]));
+      if (target && this.panes.every((p, i) => p.trainer.count >= target[i] || p.trainer.done)) this.pause();
     } else {
+      const end = performance.now() + FRAME_MS;
       this.carry += (rate * dt) / 1000;
       const steps = Math.floor(this.carry);
       this.carry -= steps;
-      for (let i = 0; i < steps; i++) for (const p of this.panes) p.trainer.step();
+      // When the steps do not fit in the frame, the rest is dropped: slower than asked, but the page never freezes.
+      for (let i = 0; i < steps && performance.now() < end; i++) for (const p of this.panes) p.trainer.step();
     }
     if (this.allDone) this.running = false;
   }
 
   /** Training slowly enough to follow the agent move by move. */
   get stepping(): boolean {
-    return this.running && SPEEDS[this.speed].online <= 60;
+    return this.running && !this.target && SPEEDS[this.speed].online <= 60;
   }
 
   // ------------------------------------------------------------ watch & crowd
@@ -317,7 +357,7 @@ export class LabEngine {
     if (this.notReady) return;
     this.pause();
     this.play = null;
-    for (const p of this.panes) p.playback = Array.from({ length: n }, () => p.trainer.rollout(true));
+    for (const p of this.panes) p.playback = Array.from({ length: n }, () => p.trainer.rollout(true)).flat();
     this.playback = { kind, start: performance.now(), stepMs };
     this.wake();
     this.notify();
@@ -341,26 +381,34 @@ export class LabEngine {
     return this.playbackStep(now) < longest + 2;
   }
 
-  /** How the crowd is doing at the step on screen. */
+  /** Agents in the world: more than one for a team. */
+  get nAgents(): number {
+    const tr = this.panes[0].trainer;
+    return tr instanceof TeamTrainer ? tr.env.nAgents : 1;
+  }
+
+  /** How the crowd is doing at the step on screen. A team makes it only if everybody gets home. */
   score(index: number, now = performance.now()) {
     const pane = this.panes[index];
     const runs = pane.playback ?? [];
     const t = this.playbackStep(now);
+    const size = this.nAgents;
     let goal = 0;
     let fell = 0;
     let out = 0;
     let total = 0;
-    for (const r of runs) {
-      const last = r.states.length - 1;
-      if (t < last) continue;
-      const fate = this.fate(pane.env, r);
-      if (fate === 'goal') goal++;
-      else if (fate === 'hole') fell++;
+    for (let i = 0; i < runs.length; i += size) {
+      const group = runs.slice(i, i + size);
+      if (t < group[0].states.length - 1) continue;
+      const fates = group.map((r) => this.fate(pane.env, r));
+      if (fates.every((f) => f === 'goal')) goal++;
+      else if (fates.includes('hole')) fell++;
       else out++;
-      total += r.ret;
+      total += group[0].ret;
     }
     const finished = goal + fell + out;
-    return { goal, fell, out, finished, n: runs.length, meanReturn: finished === runs.length && runs.length ? total / runs.length : null };
+    const n = runs.length / size;
+    return { goal, fell, out, finished, n, meanReturn: finished === n && n ? total / n : null };
   }
 
   private fate(env: GridEnv, r: Rollout): Marker['fate'] {
@@ -368,51 +416,105 @@ export class LabEngine {
     return env.tile(r.states[r.states.length - 1]) === 'G' ? 'goal' : 'hole';
   }
 
+  /** Where everybody is now, if they are worth drawing: not when training is too fast to follow. */
+  private cellsNow(tr: Trainer | TeamTrainer): number[] {
+    const visible = this.stepping || !this.running;
+    if (tr instanceof TeamTrainer) return visible ? tr.env.cells : [];
+    return !tr.planning && (this.stepping || (visible && tr.current.length > 1)) ? [tr.state] : [];
+  }
+
   /** Every agent to draw in a pane right now, at continuous positions. */
   markers(index: number, now = performance.now()): Marker[] {
     const pane = this.panes[index];
     const env = pane.env;
-    const at = (state: number, fate: Marker['fate'] = null): Marker => {
+    const size = this.nAgents;
+    const at = (state: number, agent = 0, fate: Marker['fate'] = null): Marker => {
       const [row, col] = env.toCell(state);
-      return { row, col, fate };
+      return { row, col, fate, agent };
     };
 
     if (this.play && index === this.panes.length - 1) return [at(this.play.state)];
 
     if (this.playback && pane.playback) {
       const t = this.playbackStep(now);
-      return pane.playback.map((r) => {
+      return pane.playback.map((r, k) => {
+        const agent = k % size;
         const last = r.states.length - 1;
-        if (t >= last) return at(r.states[last], this.fate(env, r));
-        const i = Math.floor(t);
+        const i = Math.min(last, Math.floor(t));
+        // In a team some get home before the others: they are done even if the episode is not.
+        if (i === last || (r.terminated && r.states[i] === r.states[last])) return at(r.states[i], agent, this.fate(env, r));
         const f = t - i;
         const [r0, c0] = env.toCell(r.states[i]);
         const [r1, c1] = env.toCell(r.states[i + 1]);
         // A jump of more than one cell is the cliff sending the agent home: no gliding.
-        if (Math.abs(r1 - r0) + Math.abs(c1 - c0) > 1) return { row: f < 0.5 ? r0 : r1, col: f < 0.5 ? c0 : c1, fate: null };
+        if (Math.abs(r1 - r0) + Math.abs(c1 - c0) > 1) return { row: f < 0.5 ? r0 : r1, col: f < 0.5 ? c0 : c1, fate: null, agent };
         const e = f * f * (3 - 2 * f); // smoothstep: ease in and out of each move
-        return { row: r0 + (r1 - r0) * e, col: c0 + (c1 - c0) * e, fate: null };
+        return { row: r0 + (r1 - r0) * e, col: c0 + (c1 - c0) * e, fate: null, agent };
       });
     }
-
-    const tr = pane.trainer;
-    if (tr.planning) return [];
-    if (this.stepping || (!this.running && tr.current.length > 1)) return [at(tr.state)];
-    return [];
+    return this.cellsNow(pane.trainer).map((s, i) => at(s, i));
   }
 
-  /** The path to draw behind the agent. */
-  trail(index: number, now = performance.now()): number[] {
+  /** The paths to draw behind the agents, one each. */
+  trails(index: number, now = performance.now()): number[][] {
     const pane = this.panes[index];
-    if (this.play && index === this.panes.length - 1) return this.play.trail;
+    if (this.play && index === this.panes.length - 1) return [this.play.trail];
     if (this.playback?.kind === 'watch' && pane.playback) {
       const t = Math.floor(this.playbackStep(now));
-      return pane.playback[0].states.slice(0, t + 1);
+      return pane.playback.map((r) => r.states.slice(0, t + 1));
     }
     if (this.playback) return [];
     const tr = pane.trainer;
-    if (this.stepping || (!this.running && tr.current.length > 1)) return tr.current;
-    return tr.lastEpisode;
+    if (tr instanceof TeamTrainer) {
+      const inProgress = this.stepping || (!this.running && (tr.current[0]?.length ?? 0) > 1);
+      return inProgress ? tr.current : tr.lastEpisode;
+    }
+    if (this.stepping || (!this.running && tr.current.length > 1)) return [tr.current];
+    return [tr.lastEpisode];
+  }
+
+  // ------------------------------------------------------------ what they believe
+  setEyes(agent: number) {
+    this.eyes = agent;
+    this.notify();
+  }
+
+  /**
+   * What to paint on the tiles. With one agent, its own values and policy. In a
+   * team an agent's value depends on where the others are, so this answers: what
+   * would agent `eyes` believe in each cell, with the others where they are now?
+   */
+  beliefs(index: number, now = performance.now()): Beliefs {
+    const pane = this.panes[index];
+    const tr = pane.trainer;
+    if (!(tr instanceof TeamTrainer)) return tr.agent;
+    const { agent, env } = tr;
+    const i = this.eyes;
+    let cells = this.cellsNow(tr);
+    if (this.playback?.kind === 'watch' && pane.playback) {
+      const t = Math.max(0, Math.floor(this.playbackStep(now)));
+      cells = pane.playback.map((r) => r.states[Math.min(t, r.states.length - 1)]);
+    }
+    if (!cells.length) cells = env.starts;
+    const views = Array.from({ length: env.grid.nStates }, (_, s) =>
+      look(
+        env,
+        cells.map((c, j) => (j === i ? s : c)),
+      ),
+    );
+    return {
+      values: () => Float64Array.from(views, (v) => agent.valueOf(i, v.obs[i], v.state)),
+      policy: () => views.map((v) => agent.policyOf(i, v.obs[i])),
+      qValues: () => {
+        const rows = views.map((v) => agent.qOf(i, v.obs[i]));
+        return rows.every((q) => q !== null) ? rows : null;
+      },
+    };
+  }
+
+  /** Names of the actions, in the order of a row of Q. */
+  get actions(): readonly string[] {
+    return this.team ? TEAM_ACTIONS : ACTIONS;
   }
 
   // ------------------------------------------------------------ play yourself

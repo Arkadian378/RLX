@@ -14,7 +14,7 @@ export default function Home() {
           From slot machines to many agents.
         </h2>
         <p className="mt-5 max-w-[56ch] text-lg text-steel">
-          The lessons follow Sutton &amp; Barto&apos;s <em>Reinforcement Learning: An Introduction</em>, one page per algorithm. Deep and multi-agent RL follow; their labs are on the way.
+          The lessons follow Sutton &amp; Barto&apos;s <em>Reinforcement Learning: An Introduction</em>, one page per algorithm. Deep and multi-agent RL follow, from the papers that introduced each method.
         </p>
         <div className="mt-6 hidden lg:block">
           <CourseMap />

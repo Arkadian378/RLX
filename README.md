@@ -7,9 +7,9 @@
 | Folder | What it is |
 |---|---|
 | [`web/`](web) | The site: Next.js + three.js, exported as static pages. The algorithms run in the visitor's browser, in TypeScript. |
-| [`python/`](python) | `rlx`, the reference library in NumPy: the same algorithms, tests against the book's results, and video export. |
+| [`python/`](python) | `rlx`, the reference library in NumPy: the same tabular algorithms, tests against the book's results, and video export. |
 
-The TypeScript port is checked against the Python library. Its transition model and the values the DP methods reach must match on every world, to 1e-6. The learning tests are the same in both languages.
+The TypeScript port is checked against the Python library. Its transition model and the values the DP methods reach must match on every world, to 1e-6. The learning tests are the same in both languages. The deep and multi-agent methods exist only in TypeScript: their tests check the gradients against finite differences, and that every method learns.
 
 ## The site
 
@@ -27,7 +27,8 @@ npm run dev        # http://localhost:3000
   - draw your own world;
   - compare two agents side by side;
   - watch the greedy policy, or send 100 agents at once;
-  - play the world yourself.
+  - play the world yourself;
+  - put a team of agents in the same world, each with a home to reach.
 - **Every hyperparameter is a slider.** It acts on the next update, so you can change γ, α or ε in the middle of training.
 
 | Command (in `web/`) | |

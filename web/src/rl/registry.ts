@@ -6,14 +6,24 @@
  */
 import type { Agent, Params } from './agent';
 import type { GridEnv } from './grid';
+import type { TeamAgent, TeamEnv } from './team';
+import { A2C } from './algorithms/a2c';
+import { DQN, DoubleDQN } from './algorithms/dqn';
 import { DynaQ } from './algorithms/dyna';
 import { PolicyEvaluation, PolicyIteration, ValueIteration } from './algorithms/dp';
+import { IndependentQLearning } from './algorithms/iql';
+import { MAPPO } from './algorithms/mappo';
 import { MonteCarloControl } from './algorithms/mc';
 import { NStepSarsa } from './algorithms/nstep';
+import { PPO } from './algorithms/ppo';
+import { QMIX } from './algorithms/qmix';
 import { RandomAgent } from './algorithms/random';
+import { Reinforce } from './algorithms/reinforce';
 import { ExpectedSarsa, QLearning, Sarsa } from './algorithms/td';
+import { VDN } from './algorithms/vdn';
 
-export type Kind = 'online' | 'planning' | 'bandit';
+/** `team`: several agents learning in the same world (see team.ts). */
+export type Kind = 'online' | 'planning' | 'bandit' | 'team';
 
 export interface ParamSpec {
   key: string;
@@ -25,8 +35,10 @@ export interface ParamSpec {
   step: number;
   default: number;
   hint: string;
-  /** Logarithmic slider (tolerances). */
+  /** Logarithmic slider (tolerances, learning rates). */
   log?: boolean;
+  /** Step of a logarithmic slider, in powers of ten (1 by default). */
+  logStep?: number;
 }
 
 export interface FamilyInfo {
@@ -44,8 +56,8 @@ export const FAMILIES: FamilyInfo[] = [
   { id: 'td', label: 'Temporal-difference learning', chapter: 'S&B ch. 6' },
   { id: 'nstep', label: 'n-step bootstrapping', chapter: 'S&B ch. 7' },
   { id: 'planning', label: 'Planning and learning', chapter: 'S&B ch. 8' },
-  { id: 'deep', label: 'Deep reinforcement learning', chapter: 'S&B ch. 13 and research papers', soon: true },
-  { id: 'marl', label: 'Multi-agent reinforcement learning', chapter: 'Research papers', soon: true },
+  { id: 'deep', label: 'Deep reinforcement learning', chapter: 'S&B ch. 13 and research papers' },
+  { id: 'marl', label: 'Multi-agent reinforcement learning', chapter: 'Research papers' },
 ];
 
 /** What every lesson has, whether or not its algorithm runs yet. */
@@ -68,6 +80,8 @@ export interface AlgorithmInfo extends LessonInfo {
   /** Environment the page opens on. */
   defaultEnv: string;
   make?: (env: GridEnv, params: Params, seed?: number) => Agent;
+  /** For the `team` kind, instead of `make`. */
+  makeTeam?: (env: TeamEnv, params: Params, seed?: number) => TeamAgent;
 }
 
 const gamma = (d = 0.99): ParamSpec => ({
@@ -83,13 +97,51 @@ const epsilon = (d = 0.1): ParamSpec => ({
   hint: 'Probability of a random action instead of the best known one.',
 });
 
+const lr = (d = 1e-3): ParamSpec => ({
+  key: 'lr', label: 'learning rate', symbol: '\\alpha', min: 1e-5, max: 1e-1, step: 1e-5, default: d, log: true, logStep: 0.25,
+  hint: 'Size of each step of gradient descent on the network weights.',
+});
+const batch: ParamSpec = {
+  key: 'batch', label: 'batch size', symbol: '|\\mathcal{B}|', min: 4, max: 64, step: 4, default: 32,
+  hint: 'Past steps drawn from the replay buffer for every update.',
+};
+const targetEvery = (d: number): ParamSpec => ({
+  key: 'targetEvery', label: 'target update', symbol: 'C', min: 1, max: 1000, step: 1, default: d,
+  hint: 'Updates between two copies of the weights into the target network. 1: practically no target network.',
+});
+const entropy = (d = 0.01): ParamSpec => ({
+  key: 'entropy', label: 'entropy bonus', symbol: '\\beta', min: 0, max: 0.2, step: 0.005, default: d,
+  hint: 'Reward for staying random. Higher: explores longer, settles later.',
+});
+const ppoParams = (d: { lr: number; horizon: number; entropy: number; gamma: number }): ParamSpec[] => [
+  gamma(d.gamma),
+  lr(d.lr),
+  {
+    key: 'clip', label: 'clip range', symbol: '\\epsilon', min: 0.05, max: 1, step: 0.05, default: 0.2,
+    hint: 'How far the new policy may move from the one that collected the batch.',
+  },
+  {
+    key: 'lambda', label: 'GAE', symbol: '\\lambda', min: 0, max: 1, step: 0.01, default: 0.95,
+    hint: '0 trusts the critic after one step; 1 waits for the real return.',
+  },
+  { key: 'epochs', label: 'epochs', symbol: 'K', min: 1, max: 12, step: 1, default: 4, hint: 'Times each batch is reused before it is thrown away.' },
+  { key: 'horizon', label: 'batch length', symbol: 'T', min: 32, max: 1024, step: 32, default: d.horizon, hint: 'Steps collected before every update.' },
+  entropy(d.entropy),
+];
+
 const tabular =
   <T extends Agent>(Cls: new (nS: number, nA: number, p: Params, seed?: number) => T) =>
   (env: GridEnv, params: Params, seed?: number) =>
     new Cls(env.nStates, env.nActions, params, seed);
-const planning =
+/** For the agents that need the world itself: planners read its model, networks only its size. */
+const onGrid =
   <T extends Agent>(Cls: new (env: GridEnv, p: Params, seed?: number) => T) =>
   (env: GridEnv, params: Params, seed?: number) =>
+    new Cls(env, params, seed);
+
+const team =
+  <T extends TeamAgent>(Cls: new (env: TeamEnv, p: Params, seed?: number) => T) =>
+  (env: TeamEnv, params: Params, seed?: number) =>
     new Cls(env, params, seed);
 
 export const ALGORITHMS: AlgorithmInfo[] = [
@@ -116,7 +168,7 @@ export const ALGORITHMS: AlgorithmInfo[] = [
     rule: 'V(s) \\leftarrow \\sum_a \\pi(a\\mid s) \\sum_{s\',r} p(s\',r\\mid s,a)\\,\\big[r + \\gamma V(s\')\\big]',
     params: [gamma()],
     defaultEnv: 'gridworld',
-    make: planning(PolicyEvaluation),
+    make: onGrid(PolicyEvaluation),
   },
   {
     id: 'policy_iteration',
@@ -135,7 +187,7 @@ export const ALGORITHMS: AlgorithmInfo[] = [
       },
     ],
     defaultEnv: 'frozenlake8',
-    make: planning(PolicyIteration),
+    make: onGrid(PolicyIteration),
   },
   {
     id: 'value_iteration',
@@ -148,7 +200,7 @@ export const ALGORITHMS: AlgorithmInfo[] = [
     rule: 'V(s) \\leftarrow \\max_a \\sum_{s\',r} p(s\',r\\mid s,a)\\,\\big[r + \\gamma V(s\')\\big]',
     params: [gamma()],
     defaultEnv: 'frozenlake8',
-    make: planning(ValueIteration),
+    make: onGrid(ValueIteration),
   },
   {
     id: 'mc_control',
@@ -241,6 +293,135 @@ export const ALGORITHMS: AlgorithmInfo[] = [
     defaultEnv: 'gridworld',
     make: tabular(DynaQ),
   },
+  {
+    id: 'dqn',
+    name: 'DQN',
+    family: 'deep',
+    reference: 'Mnih et al. 2015',
+    kind: 'online',
+    unit: 'episode',
+    summary: 'Q-learning with a neural network, a replay buffer and a target network.',
+    rule: '\\mathcal{L}(\\theta) = \\mathbb{E}_{(s,a,r,s\')\\sim\\mathcal{D}}\\Big[\\big(r + \\gamma \\max_{a\'} Q(s\',a\';\\theta^-) - Q(s,a;\\theta)\\big)^2\\Big]',
+    params: [gamma(), lr(), epsilon(), batch, targetEvery(100)],
+    defaultEnv: 'gridworld',
+    make: onGrid(DQN),
+  },
+  {
+    id: 'double_dqn',
+    name: 'Double DQN',
+    family: 'deep',
+    reference: 'van Hasselt et al. 2016',
+    kind: 'online',
+    unit: 'episode',
+    summary: 'DQN that picks the best next action with one network and values it with the other.',
+    rule: '\\begin{aligned}y &= r + \\gamma\\, Q\\big(s\', \\arg\\max_{a\'} Q(s\',a\';\\theta);\\, \\theta^-\\big) \\\\ \\mathcal{L}(\\theta) &= \\mathbb{E}_{(s,a,r,s\')\\sim\\mathcal{D}}\\Big[\\big(y - Q(s,a;\\theta)\\big)^2\\Big]\\end{aligned}',
+    params: [gamma(), lr(), epsilon(), batch, targetEvery(100)],
+    defaultEnv: 'gridworld',
+    make: onGrid(DoubleDQN),
+  },
+  {
+    id: 'reinforce',
+    name: 'REINFORCE',
+    family: 'deep',
+    reference: 'S&B 13.3-13.4',
+    kind: 'online',
+    unit: 'episode',
+    summary: 'Monte Carlo policy gradient: make the actions of good episodes more likely.',
+    rule: '\\theta \\leftarrow \\theta + \\alpha\\,\\gamma^t \\big(G_t - b(S_t)\\big)\\, \\nabla_\\theta \\ln \\pi(A_t\\mid S_t,\\theta)',
+    params: [
+      gamma(),
+      lr(10 ** -2.5),
+      {
+        key: 'baseline', label: 'learned baseline', symbol: 'b', min: 0, max: 1, step: 1, default: 1,
+        hint: '1: compare each return with V(s), learned on the side. 0: plain REINFORCE, b = 0.',
+      },
+    ],
+    defaultEnv: 'gridworld',
+    make: onGrid(Reinforce),
+  },
+  {
+    id: 'a2c',
+    name: 'A2C',
+    family: 'deep',
+    reference: 'Mnih et al. 2016',
+    kind: 'online',
+    unit: 'episode',
+    summary: 'Advantage actor-critic: a learned value function judges the actions of the policy.',
+    rule: '\\begin{aligned}\\hat{A}_t &= \\textstyle\\sum_{i=0}^{k-1} \\gamma^i R_{t+i+1} + \\gamma^k V(S_{t+k};w) - V(S_t;w) \\\\ \\theta &\\leftarrow \\theta + \\alpha\\, \\nabla_\\theta \\big[\\hat{A}_t \\ln \\pi(A_t\\mid S_t,\\theta) + \\beta\\, \\mathcal{H}(\\pi)\\big]\\end{aligned}',
+    params: [
+      gamma(),
+      lr(),
+      { key: 'n', label: 'steps', symbol: 'n', min: 1, max: 32, step: 1, default: 5, hint: 'Steps played before each update; the critic guesses the rest.' },
+      entropy(),
+    ],
+    defaultEnv: 'gridworld',
+    make: onGrid(A2C),
+  },
+  {
+    id: 'ppo',
+    name: 'PPO',
+    family: 'deep',
+    reference: 'Schulman et al. 2017',
+    kind: 'online',
+    unit: 'episode',
+    summary: 'Policy gradient that reuses each batch, with a clip on how far the policy can move.',
+    rule: '\\begin{aligned}L(\\theta) &= \\mathbb{E}_t\\Big[\\min\\big(\\rho_t \\hat{A}_t,\\ \\text{clip}(\\rho_t, 1-\\epsilon, 1+\\epsilon)\\,\\hat{A}_t\\big)\\Big] \\\\ \\rho_t &= \\tfrac{\\pi_\\theta(a_t\\mid s_t)}{\\pi_{\\text{old}}(a_t\\mid s_t)}\\end{aligned}',
+    params: ppoParams({ gamma: 0.99, lr: 1e-3, horizon: 128, entropy: 0.01 }),
+    defaultEnv: 'gridworld',
+    make: onGrid(PPO),
+  },
+  {
+    id: 'independent_learners',
+    name: 'Independent learners',
+    family: 'marl',
+    reference: 'Tan 1993',
+    kind: 'team',
+    unit: 'episode',
+    summary: 'Every agent runs its own Q-learning and treats the others as part of the world.',
+    rule: '\\begin{aligned}Q_i(o_i,a_i) &\\leftarrow Q_i(o_i,a_i) \\\\ &+ \\alpha\\,\\big[r_i + \\gamma \\max_{a\'} Q_i(o_i\',a\') - Q_i(o_i,a_i)\\big]\\end{aligned}',
+    params: [gamma(0.95), alpha(0.2), epsilon()],
+    defaultEnv: 'switch',
+    makeTeam: team(IndependentQLearning),
+  },
+  {
+    id: 'centralised_critics',
+    name: 'Centralised critics',
+    family: 'marl',
+    reference: 'Yu et al. 2022',
+    kind: 'team',
+    unit: 'episode',
+    summary: 'MAPPO: one critic sees the whole team while training; each policy acts on its own observation.',
+    rule: '\\begin{aligned}L(\\theta_i) &= \\mathbb{E}_t\\Big[\\min\\big(\\rho_t^i \\hat{A}_t,\\ \\text{clip}(\\rho_t^i, 1-\\epsilon, 1+\\epsilon)\\,\\hat{A}_t\\big)\\Big] \\\\ \\hat{A}_t &= \\textstyle\\sum_l (\\gamma\\lambda)^l \\big[r_{t+l} + \\gamma V(\\mathbf{s}_{t+l+1}) - V(\\mathbf{s}_{t+l})\\big]\\end{aligned}',
+    params: ppoParams({ gamma: 0.95, lr: 10 ** -2.5, horizon: 256, entropy: 0.05 }),
+    defaultEnv: 'switch',
+    makeTeam: team(MAPPO),
+  },
+  {
+    id: 'value_decomposition',
+    name: 'Value decomposition',
+    family: 'marl',
+    reference: 'Sunehag et al. 2018',
+    kind: 'team',
+    unit: 'episode',
+    summary: 'VDN: one value for the team, learned as the sum of one value per agent.',
+    rule: '\\begin{aligned}\\mathcal{L} &= \\big(r + \\gamma \\max_{\\mathbf{a}\'} Q_{\\text{tot}}(\\boldsymbol{\\tau}\',\\mathbf{a}\') - Q_{\\text{tot}}(\\boldsymbol{\\tau},\\mathbf{a})\\big)^2 \\\\ Q_{\\text{tot}} &= \\textstyle\\sum_i Q_i(\\tau_i,a_i)\\end{aligned}',
+    params: [gamma(0.95), lr(), epsilon(), batch, targetEvery(50)],
+    defaultEnv: 'switch',
+    makeTeam: team(VDN),
+  },
+  {
+    id: 'qmix',
+    name: 'QMIX',
+    family: 'marl',
+    reference: 'Rashid et al. 2018',
+    kind: 'team',
+    unit: 'episode',
+    summary: 'Value decomposition with a learned mix: the state decides how much each agent counts.',
+    rule: '\\begin{aligned}Q_{\\text{tot}}(\\boldsymbol{\\tau},\\mathbf{a}) &= f_{\\text{mix}}\\big(Q_1(\\tau_1,a_1), \\dots, Q_n(\\tau_n,a_n);\\, \\mathbf{s}\\big) \\\\ \\tfrac{\\partial Q_{\\text{tot}}}{\\partial Q_i} &\\ge 0 \\quad \\text{for every } i\\end{aligned}',
+    params: [gamma(0.95), lr(), epsilon(), batch, targetEvery(50)],
+    defaultEnv: 'switch',
+    makeTeam: team(QMIX),
+  },
 ];
 
 /**
@@ -248,64 +429,7 @@ export const ALGORITHMS: AlgorithmInfo[] = [
  * explanation, without a lab. Once the class exists, move the entry to
  * ALGORITHMS (and drop `soon` from the family when it is the last one).
  */
-export const UPCOMING: LessonInfo[] = [
-  {
-    id: 'dqn',
-    name: 'DQN',
-    family: 'deep',
-    reference: 'Mnih et al. 2015',
-    summary: 'Q-learning with a neural network, a replay buffer and a target network.',
-    rule: '\\mathcal{L}(\\theta) = \\mathbb{E}_{(s,a,r,s\')\\sim\\mathcal{D}}\\Big[\\big(r + \\gamma \\max_{a\'} Q(s\',a\';\\theta^-) - Q(s,a;\\theta)\\big)^2\\Big]',
-  },
-  {
-    id: 'reinforce',
-    name: 'REINFORCE',
-    family: 'deep',
-    reference: 'S&B 13.3',
-    summary: 'Monte Carlo policy gradient: make the actions of good episodes more likely.',
-    rule: '\\theta \\leftarrow \\theta + \\alpha\\,\\gamma^t\\, G_t\\, \\nabla_\\theta \\ln \\pi(A_t\\mid S_t,\\theta)',
-  },
-  {
-    id: 'a2c',
-    name: 'A2C',
-    family: 'deep',
-    reference: 'Mnih et al. 2016',
-    summary: 'Advantage actor-critic: a learned value function judges the actions of the policy.',
-    rule: '\\begin{aligned}\\hat{A}_t &= R_{t+1} + \\gamma V(S_{t+1};w) - V(S_t;w) \\\\ \\theta &\\leftarrow \\theta + \\alpha\\, \\hat{A}_t\\, \\nabla_\\theta \\ln \\pi(A_t\\mid S_t,\\theta)\\end{aligned}',
-  },
-  {
-    id: 'ppo',
-    name: 'PPO',
-    family: 'deep',
-    reference: 'Schulman et al. 2017',
-    summary: 'Policy gradient that reuses each batch, with a clip on how far the policy can move.',
-    rule: '\\begin{aligned}L(\\theta) &= \\mathbb{E}_t\\Big[\\min\\big(\\rho_t \\hat{A}_t,\\ \\text{clip}(\\rho_t, 1-\\epsilon, 1+\\epsilon)\\,\\hat{A}_t\\big)\\Big] \\\\ \\rho_t &= \\tfrac{\\pi_\\theta(a_t\\mid s_t)}{\\pi_{\\text{old}}(a_t\\mid s_t)}\\end{aligned}',
-  },
-  {
-    id: 'independent_learners',
-    name: 'Independent learners',
-    family: 'marl',
-    reference: 'Tan 1993',
-    summary: 'Every agent runs its own Q-learning and treats the others as part of the world.',
-    rule: '\\begin{aligned}Q_i(o_i,a_i) &\\leftarrow Q_i(o_i,a_i) \\\\ &+ \\alpha\\,\\big[r_i + \\gamma \\max_{a\'} Q_i(o_i\',a\') - Q_i(o_i,a_i)\\big]\\end{aligned}',
-  },
-  {
-    id: 'centralised_critics',
-    name: 'Centralised critics',
-    family: 'marl',
-    reference: 'Lowe et al. 2017',
-    summary: 'Critics that see every agent while training; policies that act on their own observation.',
-    rule: '\\nabla_{\\theta_i} J = \\mathbb{E}\\big[\\nabla_{\\theta_i} \\log \\pi_i(a_i\\mid o_i)\\, Q_i^{\\pi}(\\mathbf{x}, a_1, \\dots, a_N)\\big]',
-  },
-  {
-    id: 'value_decomposition',
-    name: 'Value decomposition',
-    family: 'marl',
-    reference: 'Sunehag et al. 2018',
-    summary: 'One value for the team, learned as the sum of one value per agent.',
-    rule: '\\begin{aligned}\\mathcal{L} &= \\big(r + \\gamma \\max_{\\mathbf{a}\'} Q_{\\text{tot}}(\\boldsymbol{\\tau}\',\\mathbf{a}\') - Q_{\\text{tot}}(\\boldsymbol{\\tau},\\mathbf{a})\\big)^2 \\\\ Q_{\\text{tot}} &= \\textstyle\\sum_i Q_i(\\tau_i,a_i)\\end{aligned}',
-  },
-];
+export const UPCOMING: LessonInfo[] = [];
 
 /** Every page of the course, in order. */
 export const LESSONS: LessonInfo[] = [...ALGORITHMS, ...UPCOMING];
@@ -334,4 +458,10 @@ export function makeAgent(id: string, env: GridEnv, params?: Params, seed?: numb
   const info = getAlgorithm(id);
   if (!info?.make) throw new Error(`'${id}' is not a grid algorithm.`);
   return info.make(env, { ...defaultParams(info), ...params }, seed);
+}
+
+export function makeTeamAgent(id: string, env: TeamEnv, params?: Params, seed?: number): TeamAgent {
+  const info = getAlgorithm(id);
+  if (!info?.makeTeam) throw new Error(`'${id}' is not a team algorithm.`);
+  return info.makeTeam(env, { ...defaultParams(info), ...params }, seed);
 }

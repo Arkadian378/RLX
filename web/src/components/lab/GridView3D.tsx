@@ -15,8 +15,8 @@ import { OrbitControls } from '@react-three/drei';
 import { Bloom, EffectComposer } from '@react-three/postprocessing';
 import { MOVES, type Tile } from '@/rl/grid';
 import { DotField, GROUND, Goal, tileFace } from '@/components/scene/look';
-import { C, inkOn, light, type RGB, valueScale } from './colors';
-import type { LabEngine } from './engine';
+import { C, TEAM, inkOn, light, type RGB, valueScale } from './colors';
+import { CROWD, type LabEngine } from './engine';
 import type { ViewOptions } from './view';
 
 interface Props {
@@ -93,12 +93,17 @@ function World({ engine, index, options, accent, brush, onHover }: Props) {
 
   const pos = (r: number, c: number) => [c - (cols - 1) / 2, r - (rows - 1) / 2] as const;
 
-  const trail = useMemo(() => {
-    const geom = new THREE.BufferGeometry();
-    geom.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3 * 4000), 3));
-    const mat = new THREE.LineBasicMaterial({ color: new THREE.Color(...light(C.frost, 0.95)), toneMapped: false, transparent: true, opacity: 0.9 });
-    return new THREE.Line(geom, mat);
-  }, []);
+  const { team, nAgents } = engine;
+  const trails = useMemo(
+    () =>
+      Array.from({ length: nAgents }, (_, i) => {
+        const geom = new THREE.BufferGeometry();
+        geom.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3 * 4000), 3));
+        const color = new THREE.Color(...light(team ? TEAM[i % TEAM.length] : C.frost, 0.95));
+        return new THREE.Line(geom, new THREE.LineBasicMaterial({ color, toneMapped: false, transparent: true, opacity: 0.9 }));
+      }),
+    [team, nAgents],
+  );
 
   useEffect(() => {
     optionsRef.current = { options, accent, brush };
@@ -111,7 +116,7 @@ function World({ engine, index, options, accent, brush, onHover }: Props) {
     if (!tiles.current || !tops.current || !arrows.current || !orbs.current || index >= engine.panes.length) return;
     const { options, accent, brush } = optionsRef.current;
     const pane = engine.panes[index];
-    const agent = pane.trainer.agent;
+    const agent = engine.beliefs(index);
     const crowd = engine.playback?.kind === 'crowd';
     const showValues = options.layer !== 'plain' && !crowd && !brush;
     const V = agent.values();
@@ -140,7 +145,8 @@ function World({ engine, index, options, accent, brush, onHover }: Props) {
         side = C.ink;
         top = C.ink;
       } else if (t === 'G') {
-        target = BASE;
+        // A team's homes can be behind other tiles: lift them to the top, or the agents that arrive disappear.
+        target = engine.team && showValues && pane.trainer.count > 0 ? BASE + RISE : BASE;
         top = [96, 78, 44];
       } else if (t === 'C') {
         target = 0.05;
@@ -172,9 +178,14 @@ function World({ engine, index, options, accent, brush, onHover }: Props) {
         const on = show && p[a] >= best - 1e-9;
         _q.setFromAxisAngle(_up, Math.atan2(dc, dr)).multiply(_qx);
         _m.compose(_p.set(x + dc * 0.2, h + 0.06, z + dr * 0.2), _q, on ? _s.set(1, 1, 1) : _s.set(0, 0, 0));
-        arrows.current.setMatrixAt(s * 4 + a, _m);
-        if (on) arrows.current.setColorAt(s * 4 + a, toColor(inkOn(top)));
+        arrows.current.setMatrixAt(s * 5 + a, _m);
+        if (on) arrows.current.setColorAt(s * 5 + a, toColor(inkOn(top)));
       }
+      // "Stay", for the agents that can wait: a stud in the middle of the tile.
+      const stay = show && p.length > 4 && p[4] >= best - 1e-9;
+      _m.compose(_p.set(x, h + 0.03, z), _q.identity(), stay ? _s.set(1, 0.2, 1) : _s.set(0, 0, 0));
+      arrows.current.setMatrixAt(s * 5 + 4, _m);
+      if (stay) arrows.current.setColorAt(s * 5 + 4, toColor(inkOn(top)));
     }
     tiles.current.instanceMatrix.needsUpdate = true;
     tops.current.instanceMatrix.needsUpdate = true;
@@ -185,7 +196,7 @@ function World({ engine, index, options, accent, brush, onHover }: Props) {
 
     // Agents: one orb while training or watching, a hundred for a crowd.
     const markers = brush ? [] : engine.markers(index);
-    const many = markers.length > 1;
+    const many = crowd;
     const heightAt = (row: number, col: number) => {
       const s = Math.round(row) * cols + Math.round(col);
       return heights[Math.min(nStates - 1, Math.max(0, s))];
@@ -204,23 +215,28 @@ function World({ engine, index, options, accent, brush, onHover }: Props) {
       const y = heightAt(m.row, m.col) + size + (m.fate === 'hole' ? -0.25 : 0.02);
       _m.compose(_p.set(x, y, z), _q.identity(), _s.set(size, size, size));
       orbs.current.setMatrixAt(i, _m);
-      const color = m.fate === 'goal' ? C.gold : m.fate === 'hole' ? C.ice : accent;
+      const color = m.fate === 'goal' ? C.gold : m.fate === 'hole' ? C.ice : engine.team ? TEAM[m.agent % TEAM.length] : accent;
       orbs.current.setColorAt(i, toColor(color, m.fate === 'hole' ? 0.6 : 1.4));
     }
     orbs.current.instanceMatrix.needsUpdate = true;
     if (orbs.current.instanceColor) orbs.current.instanceColor.needsUpdate = true;
 
     // Trail of the last episode, just above the tiles.
-    const path = crowd || brush || !options.trail ? [] : engine.trail(index);
-    const attr = trail.geometry.getAttribute('position') as THREE.BufferAttribute;
-    const n = Math.min(path.length, 4000);
-    for (let i = 0; i < n; i++) {
-      const [r, c] = env.toCell(path[i]);
-      const [x, z] = pos(r, c);
-      attr.setXYZ(i, x, heights[path[i]] + 0.08, z);
-    }
-    attr.needsUpdate = true;
-    trail.geometry.setDrawRange(0, n);
+    const paths = crowd || brush || !options.trail ? [] : engine.trails(index);
+    trails.forEach((trail, k) => {
+      const path = paths[k] ?? [];
+      // Side by side in the corridors a team shares, instead of one on top of the other.
+      const side = (k - (trails.length - 1) / 2) * 0.12;
+      const attr = trail.geometry.getAttribute('position') as THREE.BufferAttribute;
+      const n = Math.min(path.length, 4000);
+      for (let i = 0; i < n; i++) {
+        const [r, c] = env.toCell(path[i]);
+        const [x, z] = pos(r, c);
+        attr.setXYZ(i, x + side, heights[path[i]] + 0.08, z + side);
+      }
+      attr.needsUpdate = true;
+      trail.geometry.setDrawRange(0, n);
+    });
 
     if (moving || engine.running || engine.playback) invalidate();
   });
@@ -234,12 +250,12 @@ function World({ engine, index, options, accent, brush, onHover }: Props) {
 
   const goals: number[] = [];
   const holes: number[] = [];
-  let start = 0;
+  const starts: number[] = [];
   for (let s = 0; s < nStates; s++) {
     const t = env.tile(s);
     if (t === 'G') goals.push(s);
     if (t === 'H') holes.push(s);
-    if (t === 'S') start = s;
+    if (t === 'S') starts.push(s);
   }
 
   return (
@@ -252,19 +268,26 @@ function World({ engine, index, options, accent, brush, onHover }: Props) {
         <planeGeometry args={[1, 1]} />
         <meshBasicMaterial map={tileFace()} alphaTest={0.5} toneMapped={false} />
       </instancedMesh>
-      <instancedMesh ref={arrows} args={[undefined, undefined, nStates * 4]} raycast={() => null}>
+      <instancedMesh ref={arrows} args={[undefined, undefined, nStates * 5]} raycast={() => null}>
         <coneGeometry args={[0.09, 0.26, 10]} />
         <meshBasicMaterial toneMapped={false} />
       </instancedMesh>
-      <instancedMesh ref={orbs} args={[undefined, undefined, 100]} raycast={() => null}>
+      <instancedMesh ref={orbs} args={[undefined, undefined, CROWD * nAgents]} raycast={() => null}>
         <sphereGeometry args={[1, 20, 14]} />
         <meshBasicMaterial toneMapped={false} />
       </instancedMesh>
-      <primitive object={trail} />
-      {goals.map((s) => {
+      {trails.map((trail, i) => (
+        <primitive key={i} object={trail} />
+      ))}
+      {goals.map((s, i) => {
         const [r, c] = env.toCell(s);
         const [x, z] = pos(r, c);
-        return <Goal key={s} position={[x, BASE + RISE + 0.45, z]} spin />;
+        return (
+          <group key={s}>
+            <Goal position={[x, BASE + RISE + 0.45, z]} spin />
+            {team && <Frame position={[x, z]} color={TEAM[i % TEAM.length]} heights={heightsRef} state={s} />}
+          </group>
+        );
       })}
       {holes.map((s) => {
         const [r, c] = env.toCell(s);
@@ -276,13 +299,15 @@ function World({ engine, index, options, accent, brush, onHover }: Props) {
           </mesh>
         );
       })}
-      <StartRing position={pos(...env.toCell(start))} heights={heightsRef} state={start} />
+      {starts.map((s, i) => (
+        <Frame key={s} position={pos(...env.toCell(s))} color={team ? TEAM[i % TEAM.length] : C.frost} heights={heightsRef} state={s} />
+      ))}
     </group>
   );
 }
 
-/** A frame on the start tile, riding on its current height. */
-function StartRing({ position, heights, state }: { position: readonly [number, number]; heights: React.RefObject<Float32Array | null>; state: number }) {
+/** A frame on a tile, riding on its current height: the start, and in a team the home of each agent. */
+function Frame({ position, color, heights, state }: { position: readonly [number, number]; color: RGB; heights: React.RefObject<Float32Array | null>; state: number }) {
   const ref = useRef<THREE.Mesh>(null);
   useFrame(() => {
     if (ref.current) ref.current.position.y = (heights.current?.[state] ?? BASE) + 0.01;
@@ -290,7 +315,7 @@ function StartRing({ position, heights, state }: { position: readonly [number, n
   return (
     <mesh ref={ref} position={[position[0], BASE + 0.01, position[1]]} rotation={[-Math.PI / 2, 0, Math.PI / 4]} raycast={() => null}>
       <ringGeometry args={[0.55, 0.62, 4, 1]} />
-      <meshBasicMaterial color={light(C.frost, 0.9)} toneMapped={false} />
+      <meshBasicMaterial color={light(color, 0.9)} toneMapped={false} />
     </mesh>
   );
 }

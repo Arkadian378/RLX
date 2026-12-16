@@ -10,8 +10,8 @@ import { explanation } from '@/lib/content';
 import { sourceUrl } from '@/lib/site';
 import { ALGORITHMS, FAMILIES, LESSONS } from '@/rl/registry';
 
-/** Where each algorithm lives in the repository, in both implementations. Upcoming ones have no code yet. */
-const SOURCES: Record<string, [string, string]> = {
+/** Where each algorithm lives in the repository: Python (null when there is only the TypeScript), then TypeScript. Upcoming ones have no code yet. */
+const SOURCES: Record<string, [string | null, string]> = {
   bandits: ['python/rlx/algorithms/bandits/bandits.py', 'web/src/rl/algorithms/bandits.ts'],
   policy_evaluation: ['python/rlx/algorithms/dp/policy_iteration.py', 'web/src/rl/algorithms/dp.ts'],
   policy_iteration: ['python/rlx/algorithms/dp/policy_iteration.py', 'web/src/rl/algorithms/dp.ts'],
@@ -22,6 +22,15 @@ const SOURCES: Record<string, [string, string]> = {
   expected_sarsa: ['python/rlx/algorithms/td/td_control.py', 'web/src/rl/algorithms/td.ts'],
   n_step_sarsa: ['python/rlx/algorithms/td/n_step.py', 'web/src/rl/algorithms/nstep.ts'],
   dyna_q: ['python/rlx/algorithms/planning/dyna_q.py', 'web/src/rl/algorithms/dyna.ts'],
+  dqn: [null, 'web/src/rl/algorithms/dqn.ts'],
+  double_dqn: [null, 'web/src/rl/algorithms/dqn.ts'],
+  reinforce: [null, 'web/src/rl/algorithms/reinforce.ts'],
+  a2c: [null, 'web/src/rl/algorithms/a2c.ts'],
+  ppo: [null, 'web/src/rl/algorithms/ppo.ts'],
+  independent_learners: [null, 'web/src/rl/algorithms/iql.ts'],
+  centralised_critics: [null, 'web/src/rl/algorithms/mappo.ts'],
+  value_decomposition: [null, 'web/src/rl/algorithms/vdn.ts'],
+  qmix: [null, 'web/src/rl/algorithms/qmix.ts'],
 };
 
 export function generateStaticParams() {
@@ -85,9 +94,11 @@ export default async function AlgorithmPage({ params }: PageProps<'/learn/[id]'>
         {sources && (
           <aside className="space-y-3 text-sm">
             <p className="eyebrow text-steel">Read the code</p>
-            <a href={sourceUrl(sources[0])} target="_blank" rel="noreferrer" className="panel flex items-center gap-2 p-3 text-frost/80 hover:border-flare/60 hover:text-blush">
-              <FileCode2 size={14} /> Python reference
-            </a>
+            {sources[0] && (
+              <a href={sourceUrl(sources[0])} target="_blank" rel="noreferrer" className="panel flex items-center gap-2 p-3 text-frost/80 hover:border-flare/60 hover:text-blush">
+                <FileCode2 size={14} /> Python reference
+              </a>
+            )}
             <a href={sourceUrl(sources[1])} target="_blank" rel="noreferrer" className="panel flex items-center gap-2 p-3 text-frost/80 hover:border-flare/60 hover:text-blush">
               <FileCode2 size={14} /> TypeScript, running on this page
             </a>

@@ -13,7 +13,7 @@ export default function LearnPage() {
     <div className="mx-auto max-w-7xl px-5 py-16">
       <h1 className="font-display tracking-[-0.02em] max-w-[18ch] text-4xl font-semibold text-frost md:text-5xl">The path through reinforcement learning</h1>
       <p className="mt-5 max-w-2xl text-lg text-steel">
-        Follow it in order or jump to what you need. Each card has the update rule, an explanation, and a lab where the algorithm runs while you read. The deep and multi-agent labs are still to come.
+        Follow it in order or jump to what you need. Each card has the update rule, an explanation, and a lab where the algorithm runs while you read.
       </p>
 
       <ol className="relative mt-16 space-y-14 border-l border-line pl-8 md:pl-12">

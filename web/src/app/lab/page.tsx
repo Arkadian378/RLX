@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import Lab from '@/components/lab/Lab';
+import FreeLab from '@/components/lab/FreeLab';
 
 export const metadata: Metadata = {
   title: 'Lab',
@@ -14,7 +14,7 @@ export default function LabPage() {
         Pick a world or build one, choose an agent, and train it. Compare two methods on the same grid, change their parameters while they learn, then test what they learned.
       </p>
       <div className="mt-8">
-        <Lab />
+        <FreeLab />
       </div>
     </div>
   );

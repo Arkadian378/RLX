@@ -29,55 +29,27 @@ export function rollout(env: GridEnv, agent: Agent, greedy = true): Rollout {
   }
 }
 
-export class Trainer {
-  readonly env: GridEnv;
-  readonly agent: Agent;
-  /** A second copy of the world, so watching an agent never disturbs its training. */
-  readonly evalEnv: GridEnv;
-  readonly planning: boolean;
-
-  // ------------------------------------------------------- learning agents
+/** What every training loop offers the page, for one agent or for a team. */
+export abstract class TrainLoop {
   /** Return of every finished episode (learning) or greedy return per step (planning). */
   returns: number[] = [];
   lengths: number[] = [];
-  /** States of the episode in progress. */
-  current: number[] = [];
-  /** States of the last finished episode. */
-  lastEpisode: number[] = [];
-  episodeReturn = 0;
-  state = 0;
   totalSteps = 0;
-  private inEpisode = false;
-
-  // ------------------------------------------------------- planning agents
-  iterations = 0;
-  delta = Infinity;
+  readonly planning: boolean = false;
   converged = false;
-  /** Planning stops below this change in V. */
-  tol = 1e-6;
-  maxIterations = 1000;
-  evalEpisodes = 10;
-  private evaluatedPolicy: Float64Array[] | null = null;
+  /** Largest change in V of the last planning step. */
+  delta = Infinity;
 
-  constructor(env: GridEnv, agent: Agent, seed?: number) {
-    this.env = env;
-    this.agent = agent;
-    this.planning = agent instanceof PlanningAgent;
-    this.evalEnv = env.clone(seed === undefined ? undefined : seed + 7919);
-    if (seed !== undefined) env.reset(seed);
-  }
+  /** One unit of work. Returns true when an episode (or a planning step) ended. */
+  abstract step(): boolean;
 
+  /** Nothing left to learn: only planning ever gets there. */
   get done(): boolean {
-    return this.planning && (this.converged || this.iterations >= this.maxIterations);
+    return false;
   }
 
   get count(): number {
-    return this.planning ? this.iterations : this.returns.length;
-  }
-
-  /** One unit of work. Returns true when an episode (or a planning step) ended. */
-  step(): boolean {
-    return this.planning ? this.planStep() : this.envStep();
+    return this.returns.length;
   }
 
   /** Steps until `episodes` more episodes have finished (or planning steps for a planner). */
@@ -93,11 +65,56 @@ export class Trainer {
     let i = 0;
     while (ended < maxEpisodes && !this.done) {
       if (this.step()) ended++;
-      // Reading the clock is not free: check it every 64 steps.
-      if ((++i & 63) === 0 && performance.now() > end) break;
-      if (this.planning && performance.now() > end) break;
+      // Reading the clock is not free: check it every 8 steps (a planning step is a lot of work by itself).
+      if ((this.planning || (++i & 7) === 0) && performance.now() > end) break;
     }
     return ended;
+  }
+}
+
+export class Trainer extends TrainLoop {
+  readonly env: GridEnv;
+  readonly agent: Agent;
+  /** A second copy of the world, so watching an agent never disturbs its training. */
+  readonly evalEnv: GridEnv;
+  readonly planning: boolean;
+
+  // ------------------------------------------------------- learning agents
+  /** States of the episode in progress. */
+  current: number[] = [];
+  /** States of the last finished episode. */
+  lastEpisode: number[] = [];
+  episodeReturn = 0;
+  state = 0;
+  private inEpisode = false;
+
+  // ------------------------------------------------------- planning agents
+  iterations = 0;
+  /** Planning stops below this change in V. */
+  tol = 1e-6;
+  maxIterations = 1000;
+  evalEpisodes = 10;
+  private evaluatedPolicy: Float64Array[] | null = null;
+
+  constructor(env: GridEnv, agent: Agent, seed?: number) {
+    super();
+    this.env = env;
+    this.agent = agent;
+    this.planning = agent instanceof PlanningAgent;
+    this.evalEnv = env.clone(seed === undefined ? undefined : seed + 7919);
+    if (seed !== undefined) env.reset(seed);
+  }
+
+  get done(): boolean {
+    return this.planning && (this.converged || this.iterations >= this.maxIterations);
+  }
+
+  get count(): number {
+    return this.planning ? this.iterations : this.returns.length;
+  }
+
+  step(): boolean {
+    return this.planning ? this.planStep() : this.envStep();
   }
 
   private envStep(): boolean {

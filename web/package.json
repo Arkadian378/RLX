@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --import tsx --test src/rl/reference.test.ts src/rl/learn.test.ts src/rl/deep.test.ts src/rl/team.test.ts src/rl/curve.test.ts src/components/lab/film.test.ts",
+    "test": "node --import tsx --test src/rl/reference.test.ts src/rl/learn.test.ts src/rl/deep.test.ts src/rl/team.test.ts src/rl/curve.test.ts src/components/lab/film.test.ts src/components/lab/share.test.ts",
     "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {

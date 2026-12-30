@@ -1,0 +1,75 @@
+'use client';
+
+/**
+ * The player under the view: run, step and speed up the training, then watch
+ * what came out of it.
+ */
+import { Eye, FastForward, Gamepad2, Pause, Play, RotateCcw, SkipForward, StepForward, Users } from 'lucide-react';
+import { fmt } from './colors';
+import { SPEEDS, type LabEngine } from './engine';
+import { Btn } from './ui';
+
+export default function Transport({ engine }: { engine: LabEngine }) {
+  const main = engine.panes[engine.panes.length - 1];
+  const { planning } = main.trainer;
+  const waiting = engine.notReady;
+  return (
+    <div className="panel space-y-3 p-3">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <Btn primary onClick={() => engine.toggle()} disabled={engine.allDone} icon={engine.running ? <Pause size={14} /> : <Play size={14} />} className="min-w-28">
+          {engine.running ? 'Pause' : engine.trained ? 'Resume' : 'Train'}
+        </Btn>
+        <Btn onClick={() => engine.stepOnce()} disabled={engine.allDone} icon={<StepForward size={14} />} title="One move (one sweep for a planner)">
+          Step
+        </Btn>
+        <Btn onClick={() => engine.episodeOnce()} disabled={engine.allDone} icon={<SkipForward size={14} />} title="Finish the episode in progress">
+          {planning ? 'Sweep' : 'Episode'}
+        </Btn>
+        {!planning && (
+          <Btn onClick={() => engine.trainEpisodes(100)} icon={<FastForward size={14} />} title="100 more episodes, as fast as this computer can">
+            +100
+          </Btn>
+        )}
+        <Btn onClick={() => engine.reset()} icon={<RotateCcw size={14} />} title="Forget everything and start again">
+          Reset
+        </Btn>
+        <label className="flex min-w-44 flex-1 items-center gap-3 pl-2 font-mono text-xs">
+          <span className="text-steel">speed</span>
+          <input
+            type="range"
+            aria-label="Training speed"
+            className="slider"
+            min={0}
+            max={SPEEDS.length - 1}
+            step={1}
+            value={engine.speed}
+            style={{ ['--fill' as string]: `${(100 * engine.speed) / (SPEEDS.length - 1)}%` }}
+            onChange={(e) => engine.setSpeed(Number(e.target.value))}
+          />
+          <span className="w-24 shrink-0 text-blush">{SPEEDS[engine.speed].label}</span>
+        </label>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-1.5 border-t border-line pt-3">
+        <Btn onClick={() => engine.watch()} disabled={!!waiting} icon={<Eye size={14} />} title={waiting ?? 'One episode with exploration off'}>
+          Watch it
+        </Btn>
+        <Btn onClick={() => engine.crowd()} disabled={!!waiting} icon={<Users size={14} />} title={waiting ?? 'A hundred greedy episodes at once'}>
+          {engine.team ? 'Send 100 teams' : 'Send 100 agents'}
+        </Btn>
+        {!engine.team && (
+          <Btn onClick={() => (engine.play ? engine.stopPlay() : engine.startPlay())} active={!!engine.play} icon={<Gamepad2 size={14} />}>
+            {engine.play ? 'Stop playing' : 'Play it yourself'}
+          </Btn>
+        )}
+        {waiting && !engine.play && <p className="pl-2 text-xs text-steel">{waiting}</p>}
+        {engine.play && (
+          <p className="pl-2 font-mono text-xs text-steel">
+            Arrow keys or WASD · return <span className="text-blush">{fmt(engine.play.ret)}</span>
+            {engine.play.done && <span className="text-gold"> · episode over</span>}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import Lab, { Segmented } from './Lab';
+import Lab from './Lab';
+import { Segmented } from './ui';
 
 /** The lab page: every algorithm and every world, for one agent or for a team. */
 export default function FreeLab() {

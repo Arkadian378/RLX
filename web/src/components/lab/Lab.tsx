@@ -9,16 +9,18 @@
  */
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import dynamic from 'next/dynamic';
-import { Box, Eye, Gamepad2, Pause, Play, RotateCcw, SkipForward, StepForward, Users, Pencil, FastForward } from 'lucide-react';
+import { Box, Pencil } from 'lucide-react';
 import { ENV_PRESETS, TEAM_PRESETS } from '@/rl/envs';
 import { TILES, type Tile } from '@/rl/grid';
 import { ALGORITHMS, RANDOM_BASELINE, getAlgorithm } from '@/rl/registry';
 import { SIGHT } from '@/rl/team';
 import Chart from './Chart';
 import { C, TEAM, css, fmt, type RGB } from './colors';
-import { LabEngine, SPEEDS } from './engine';
+import { LabEngine } from './engine';
 import GridView2D from './GridView2D';
 import ParamSlider from './ParamSlider';
+import Transport from './Transport';
+import { Btn, Chip, NumberField, Section, Segmented, Toggle } from './ui';
 import { DEFAULT_VIEW, type ViewOptions } from './view';
 
 const GridView3D = dynamic(() => import('./GridView3D'), {
@@ -141,68 +143,6 @@ export default function Lab({ algorithm, env, team }: LabProps) {
             Compare side by side
           </label>
         </Section>
-
-        <Section title="Train">
-          <div className="grid grid-cols-2 gap-1.5">
-            <Btn primary onClick={() => engine.toggle()} disabled={engine.allDone} icon={engine.running ? <Pause size={14} /> : <Play size={14} />}>
-              {engine.running ? 'Pause' : engine.trained ? 'Resume' : 'Train'}
-            </Btn>
-            <Btn onClick={() => engine.reset()} icon={<RotateCcw size={14} />}>
-              Reset
-            </Btn>
-            <Btn onClick={() => engine.stepOnce()} disabled={engine.allDone} icon={<StepForward size={14} />} title="One move (one sweep for a planner)">
-              Step
-            </Btn>
-            <Btn onClick={() => engine.episodeOnce()} disabled={engine.allDone} icon={<SkipForward size={14} />} title="Finish the episode in progress">
-              {main.trainer.planning ? 'Sweep' : 'Episode'}
-            </Btn>
-            {!main.trainer.planning && (
-              <Btn onClick={() => engine.trainEpisodes(100)} icon={<FastForward size={14} />} className="col-span-2">
-                +100 episodes, fast
-              </Btn>
-            )}
-          </div>
-          <div className="space-y-1.5">
-            <div className="flex justify-between font-mono text-xs">
-              <span className="text-steel">speed</span>
-              <span className="text-blush">{SPEEDS[engine.speed].label}</span>
-            </div>
-            <input
-              type="range"
-              aria-label="Training speed"
-              className="slider"
-              min={0}
-              max={SPEEDS.length - 1}
-              step={1}
-              value={engine.speed}
-              style={{ ['--fill' as string]: `${(100 * engine.speed) / (SPEEDS.length - 1)}%` }}
-              onChange={(e) => engine.setSpeed(Number(e.target.value))}
-            />
-          </div>
-        </Section>
-
-        <Section title="Test what it learned">
-          <div className="grid gap-1.5">
-            <Btn onClick={() => engine.watch()} disabled={!!engine.notReady} icon={<Eye size={14} />} title={engine.notReady ?? 'One episode with exploration off'}>
-              Watch the greedy policy
-            </Btn>
-            <Btn onClick={() => engine.crowd()} disabled={!!engine.notReady} icon={<Users size={14} />} title={engine.notReady ?? 'A hundred greedy episodes at once'}>
-              {engine.team ? 'Send 100 teams' : 'Send 100 agents'}
-            </Btn>
-            {!engine.team && (
-              <Btn onClick={() => (engine.play ? engine.stopPlay() : engine.startPlay())} active={!!engine.play} icon={<Gamepad2 size={14} />}>
-                {engine.play ? 'Stop playing' : 'Play it yourself'}
-              </Btn>
-            )}
-          </div>
-          {engine.notReady && <p className="text-xs text-steel">{engine.notReady}</p>}
-          {engine.play && (
-            <p className="font-mono text-xs text-steel">
-              Arrow keys or WASD · return <span className="text-blush">{fmt(engine.play.ret)}</span>
-              {engine.play.done && <span className="text-gold"> · episode over</span>}
-            </p>
-          )}
-        </Section>
       </aside>
 
       {/* ---------------------------------------------------------------- views */}
@@ -261,6 +201,8 @@ export default function Lab({ algorithm, env, team }: LabProps) {
             </div>
           ))}
         </div>
+
+        <Transport engine={engine} />
 
         <div className="panel p-4">
           <Chart
@@ -405,116 +347,5 @@ function WorldEditor({ engine, brush, setBrush }: { engine: LabEngine; brush: Ti
         <NumberField label="step limit" value={world.maxSteps} min={1} max={5000} step={10} onChange={(v) => engine.editWorld({ maxSteps: v })} />
       </div>
     </div>
-  );
-}
-
-function NumberField({ label, value, onChange, min, max, step = 1 }: { label: string; value: number; onChange: (v: number) => void; min?: number; max?: number; step?: number }) {
-  return (
-    <label className="space-y-1">
-      <span className="block text-steel">{label}</span>
-      <input
-        type="number"
-        className="w-full rounded border border-line bg-raised px-2 py-1 text-frost"
-        value={value}
-        min={min}
-        max={max}
-        step={step}
-        onChange={(e) => {
-          const v = Number(e.target.value);
-          if (Number.isFinite(v) && e.target.value !== '') onChange(Math.min(max ?? Infinity, Math.max(min ?? -Infinity, v)));
-        }}
-      />
-    </label>
-  );
-}
-
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <div className="panel space-y-3 p-4">
-      <h3 className="eyebrow text-frost">{title}</h3>
-      {children}
-    </div>
-  );
-}
-
-function Btn({
-  children,
-  onClick,
-  disabled,
-  primary,
-  active,
-  icon,
-  title,
-  className = '',
-}: {
-  children: React.ReactNode;
-  onClick?: () => void;
-  disabled?: boolean;
-  primary?: boolean;
-  active?: boolean;
-  icon?: React.ReactNode;
-  title?: string;
-  className?: string;
-}) {
-  const look = primary
-    ? 'border-crimson bg-crimson text-frost hover:border-flare hover:bg-flare'
-    : active
-      ? 'border-flare/70 bg-crimson/10 text-blush'
-      : 'border-line bg-raised text-frost hover:border-flare/60 hover:text-blush';
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      title={title}
-      className={`flex items-center justify-center gap-2 rounded-md border px-3 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-40 ${look} ${className}`}
-    >
-      {icon}
-      {children}
-    </button>
-  );
-}
-
-function Chip({ children, active, onClick, title }: { children: React.ReactNode; active?: boolean; onClick?: () => void; title?: string }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      title={title}
-      aria-pressed={active}
-      className={`rounded-md border px-2.5 py-1 text-xs transition ${
-        active ? 'border-crimson bg-crimson/20 text-blush' : 'border-line text-steel hover:border-flare/50 hover:text-frost'
-      }`}
-    >
-      {children}
-    </button>
-  );
-}
-
-export function Segmented<T extends string>({ value, options, onChange, icon }: { value: T; options: readonly (readonly [T, string])[]; onChange: (v: T) => void; icon?: React.ReactNode }) {
-  return (
-    <div className="flex items-center rounded-md border border-line bg-ink/60 p-0.5" role="group">
-      {icon && <span className="px-1.5 text-steel">{icon}</span>}
-      {options.map(([v, label]) => (
-        <button
-          key={v}
-          type="button"
-          aria-pressed={value === v}
-          onClick={() => onChange(v)}
-          className={`rounded px-2.5 py-1 text-xs transition ${value === v ? 'bg-crimson/25 text-blush' : 'text-steel hover:text-frost'}`}
-        >
-          {label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
-  return (
-    <label className="flex cursor-pointer items-center gap-1.5 px-1 text-[13px] text-steel">
-      <input type="checkbox" className="accent-crimson" checked={checked} onChange={(e) => onChange(e.target.checked)} />
-      {label}
-    </label>
   );
 }

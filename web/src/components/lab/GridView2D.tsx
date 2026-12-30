@@ -54,7 +54,7 @@ export default function GridView2D({ engine, index, options, accent, brush, onHo
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w, h);
       drawGrid(ctx, w, h, engine, index, propsRef.current);
-      if (engine.running || engine.playback || engine.replaying) raf = requestAnimationFrame(draw);
+      if (engine.running || engine.playback || engine.replaying || engine.play) raf = requestAnimationFrame(draw);
     };
     const request = () => {
       if (!raf) raf = requestAnimationFrame(draw);
@@ -98,7 +98,7 @@ export default function GridView2D({ engine, index, options, accent, brush, onHo
     <div ref={wrapRef} className="relative w-full">
       <canvas
         ref={canvasRef}
-        className={`block w-full touch-none ${brush ? 'cursor-crosshair' : ''}`}
+        className={`block w-full ${brush ? 'cursor-crosshair touch-none' : ''}`}
         onPointerDown={paint}
         onPointerMove={paint}
         onPointerLeave={() => onHover(null)}
@@ -266,7 +266,7 @@ function drawGrid(
     const side = (i - (trails.length - 1) / 2) * cell * 0.12;
     ctx.save();
     ctx.translate(side, side);
-    ctx.strokeStyle = engine.team ? css(colorOf(i), 0.85) : css(C.frost, 0.85);
+    ctx.strokeStyle = engine.team || i ? css(colorOf(i), 0.85) : css(C.frost, 0.85);
     ctx.shadowColor = css(C.ink);
     ctx.shadowBlur = 8 * k;
     ctx.lineWidth = Math.max(1.5, 3 * k);
@@ -293,9 +293,10 @@ function drawGrid(
     // Spread a crowd inside the cell so a hundred agents do not hide each other.
     const jx = many ? (hash(i * 2 + 1) - 0.5) * 0.62 : 0;
     const jy = many ? (hash(i * 2 + 7) - 0.5) * 0.62 : 0;
-    const px = x0 + (m.col + 0.5 + jx) * cell;
-    const py = y0 + (m.row + 0.5 + jy) * cell;
-    const color = m.fate === 'goal' ? C.gold : m.fate === 'hole' ? mix(C.ice, C.ink, 0.4) : colorOf(m.agent);
+    const apart = engine.play?.rival ? (m.you ? -0.12 : 0.12) : 0;
+    const px = x0 + (m.col + 0.5 + jx + apart) * cell;
+    const py = y0 + (m.row + 0.5 + jy + apart) * cell;
+    const color = m.fate === 'goal' ? C.gold : m.fate === 'hole' ? mix(C.ice, C.ink, 0.4) : m.you ? C.frost : colorOf(m.agent);
     const rad = many ? Math.max(2.2, cell * 0.075) : cell * 0.2;
     // A dark ring keeps the agent visible on tiles of its own colour.
     ctx.fillStyle = css(C.ink, many ? 0.55 : 0.75);

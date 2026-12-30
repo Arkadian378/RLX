@@ -4,8 +4,7 @@
  * The player under the view: run, step and speed up the training, go back in
  * time, then watch what came out of it.
  */
-import { Dices, Eye, FastForward, Gamepad2, Pause, Play, RotateCcw, SkipForward, StepForward, Users } from 'lucide-react';
-import { fmt } from './colors';
+import { Dices, Eye, FastForward, Gamepad2, Pause, Play, RotateCcw, SkipForward, StepForward, Swords, Users } from 'lucide-react';
 import { SPEEDS, type LabEngine } from './engine';
 import Timeline from './Timeline';
 import { Btn } from './ui';
@@ -64,17 +63,22 @@ export default function Transport({ engine }: { engine: LabEngine }) {
           {engine.team ? 'Send 100 teams' : 'Send 100 agents'}
         </Btn>
         {!engine.team && (
-          <Btn onClick={() => (engine.play ? engine.stopPlay() : engine.startPlay())} active={!!engine.play} icon={<Gamepad2 size={14} />}>
-            {engine.play ? 'Stop playing' : 'Play it yourself'}
-          </Btn>
+          <>
+            <Btn onClick={() => (engine.play && !engine.play.rival ? engine.stopPlay() : engine.startPlay())} active={!!engine.play && !engine.play.rival} icon={<Gamepad2 size={14} />}>
+              {engine.play && !engine.play.rival ? 'Stop playing' : 'Play it yourself'}
+            </Btn>
+            <Btn
+              onClick={() => (engine.play?.rival ? engine.stopPlay() : engine.startPlay(true))}
+              disabled={!!waiting && !engine.play?.rival}
+              active={!!engine.play?.rival}
+              icon={<Swords size={14} />}
+              title={waiting ?? 'Same world, same luck, one move each. What it knows stays hidden until the end'}
+            >
+              {engine.play?.rival ? 'Give up' : 'Challenge it'}
+            </Btn>
+          </>
         )}
         {waiting && !engine.play && <p className="pl-2 text-xs text-steel">{waiting}</p>}
-        {engine.play && (
-          <p className="pl-2 font-mono text-xs text-steel">
-            Arrow keys or WASD · return <span className="text-blush">{fmt(engine.play.ret)}</span>
-            {engine.play.done && <span className="text-gold"> · episode over</span>}
-          </p>
-        )}
       </div>
     </div>
   );

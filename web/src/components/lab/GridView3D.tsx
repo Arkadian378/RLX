@@ -50,10 +50,10 @@ export default function GridView3D(props: Props) {
         <DotField size={span * 4} position={[0, -0.02, 0]} shift={span % 2 ? 0.5 : 0} />
         <OrbitControls
           makeDefault
-          enableRotate={!props.brush}
+          enableRotate={!props.brush && !props.engine.play}
           enablePan={false}
           minDistance={span * 0.6}
-          maxDistance={span * 3}
+          maxDistance={span * 6}
           maxPolarAngle={1.35}
         />
         <EffectComposer>
@@ -70,7 +70,7 @@ const LOOK_FROM = new THREE.Vector3(0, 1.05, 0.82).normalize();
 
 /** Step back just enough to see the whole board, whatever the shape of the view. */
 function FitCamera({ rows, cols }: { rows: number; cols: number }) {
-  const { camera, size, invalidate } = useThree();
+  const { camera, size, invalidate, get } = useThree();
   const controls = useThree((s) => s.controls) as { target: THREE.Vector3; update: () => void } | null;
   const aspect = size.width / size.height;
   useEffect(() => {
@@ -78,17 +78,22 @@ function FitCamera({ rows, cols }: { rows: number; cols: number }) {
     const tall = (rows / 2 + 0.9) * LOOK_FROM.y + 0.6;
     const wide = (cols / 2 + 0.9) / aspect;
     const near = (rows / 2) * LOOK_FROM.z * 0.6; // the front row is closer than the centre
-    camera.position.copy(LOOK_FROM).multiplyScalar(Math.max(tall, wide) / half + near);
+    const distance = Math.max(tall, wide) / half + near;
+    camera.position.copy(LOOK_FROM).multiplyScalar(distance);
+    const { fog } = get().scene;
+    if (fog instanceof THREE.Fog) [fog.near, fog.far] = [distance * 1.15, distance * 2.8];
     controls?.target.set(0, 0.35, 0);
     controls?.update();
     invalidate();
-  }, [camera, controls, rows, cols, aspect, invalidate]);
+  }, [camera, get, controls, rows, cols, aspect, invalidate]);
   return null;
 }
 
 const BASE = 0.12;
 const RISE = 1.5;
 const WALL = 1.1;
+/** With flat tiles a tall wall would only hide whoever walks behind it. */
+const LOW_WALL = 0.42;
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
 const _qx = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2);
@@ -119,10 +124,11 @@ function World({ engine, index, options, accent, brush, onHover }: Props) {
   const { team, nAgents } = engine;
   const trails = useMemo(
     () =>
-      Array.from({ length: nAgents }, (_, i) => {
+      // One path for each agent of a team; for a single agent, a second one for the rival of a challenge.
+      Array.from({ length: Math.max(2, nAgents) }, (_, i) => {
         const geom = new THREE.BufferGeometry();
         geom.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3 * 4000), 3));
-        const color = new THREE.Color(...light(team ? TEAM[i % TEAM.length] : C.frost, 0.95));
+        const color = new THREE.Color(...light(team ? TEAM[i % TEAM.length] : i ? C.flare : C.frost, 0.95));
         return new THREE.Line(geom, new THREE.LineBasicMaterial({ color, toneMapped: false, transparent: true, opacity: 0.9 }));
       }),
     [team, nAgents],
@@ -161,7 +167,7 @@ function World({ engine, index, options, accent, brush, onHover }: Props) {
       let top: RGB = [37, 43, 56];
       let glow = 1;
       if (t === '#') {
-        target = WALL;
+        target = showValues && trained ? WALL : LOW_WALL;
         side = C.slate;
         top = C.wall;
       } else if (t === 'H') {
@@ -234,12 +240,14 @@ function World({ engine, index, options, accent, brush, onHover }: Props) {
       }
       const jx = many ? (hash(i * 2 + 1) - 0.5) * 0.6 : 0;
       const jz = many ? (hash(i * 2 + 7) - 0.5) * 0.6 : 0;
-      const [x, z] = pos(m.row + jz, m.col + jx);
-      const size = many ? 0.09 : 0.22;
+      // In a challenge the two walk the same cells: a little apart, so both are always visible.
+      const apart = engine.play?.rival ? (m.you ? -0.14 : 0.14) : 0;
+      const [x, z] = pos(m.row + jz + apart, m.col + jx + apart);
+      const size = many ? 0.09 : apart ? 0.17 : 0.22;
       const y = heightAt(m.row, m.col) + size + (m.fate === 'hole' ? -0.25 : 0.02);
       _m.compose(_p.set(x, y, z), _q.identity(), _s.set(size, size, size));
       orbs.current.setMatrixAt(i, _m);
-      const color = m.fate === 'goal' ? C.gold : m.fate === 'hole' ? C.ice : engine.team ? TEAM[m.agent % TEAM.length] : accent;
+      const color = m.fate === 'goal' ? C.gold : m.fate === 'hole' ? C.ice : engine.team ? TEAM[m.agent % TEAM.length] : m.you ? C.frost : accent;
       orbs.current.setColorAt(i, toColor(color, m.fate === 'hole' ? 0.6 : 1.4));
     }
     orbs.current.instanceMatrix.needsUpdate = true;
@@ -250,7 +258,7 @@ function World({ engine, index, options, accent, brush, onHover }: Props) {
     trails.forEach((trail, k) => {
       const path = paths[k] ?? [];
       // Side by side in the corridors a team shares, instead of one on top of the other.
-      const side = (k - (trails.length - 1) / 2) * 0.12;
+      const side = (k - (paths.length - 1) / 2) * 0.12;
       const attr = trail.geometry.getAttribute('position') as THREE.BufferAttribute;
       const n = Math.min(path.length, 4000);
       for (let i = 0; i < n; i++) {
@@ -262,7 +270,7 @@ function World({ engine, index, options, accent, brush, onHover }: Props) {
       trail.geometry.setDrawRange(0, n);
     });
 
-    if (moving || engine.running || engine.playback || engine.replaying) invalidate();
+    if (moving || engine.running || engine.playback || engine.replaying || engine.play) invalidate();
   });
 
   const pick = (e: ThreeEvent<PointerEvent>) => {

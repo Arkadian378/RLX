@@ -7,7 +7,7 @@
  * Used on its own page (/lab, everything free) and inside each algorithm's
  * card (the algorithm is fixed, the comparison and the world are free).
  */
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import dynamic from 'next/dynamic';
 import { Box, Pencil } from 'lucide-react';
 import { ENV_PRESETS, TEAM_PRESETS } from '@/rl/envs';
@@ -19,6 +19,9 @@ import { C, TEAM, css, fmt, type RGB } from './colors';
 import { LabEngine } from './engine';
 import GridView2D from './GridView2D';
 import ParamSlider from './ParamSlider';
+import PlayPad from './PlayPad';
+import { decode, encode, snapshot } from './share';
+import ShareButton from './ShareButton';
 import Transport from './Transport';
 import { Btn, Chip, NumberField, Section, Segmented, Toggle } from './ui';
 import { DEFAULT_VIEW, type ViewOptions } from './view';
@@ -31,6 +34,12 @@ const GridView3D = dynamic(() => import('./GridView3D'), {
 const GRID_ALGOS = [RANDOM_BASELINE, ...ALGORITHMS.filter((a) => a.kind === 'online' || a.kind === 'planning')];
 const TEAM_ALGOS = ALGORITHMS.filter((a) => a.kind === 'team');
 const TILE_NAMES: Record<Tile, string> = { S: 'start', '.': 'floor', '#': 'wall', G: 'goal', H: 'hole', C: 'cliff' };
+
+/** During a challenge: the bare world, and nothing the agent knows. */
+const SECRET: Record<ViewOptions['dim'], ViewOptions> = {
+  '2d': { ...DEFAULT_VIEW, dim: '2d', layer: 'plain', arrows: false },
+  '3d': { ...DEFAULT_VIEW, layer: 'plain', arrows: false },
+};
 
 const accentOf = (algoId: string, rival: boolean): RGB => (algoId === 'random' ? C.steel : rival ? C.frost : C.flare);
 
@@ -50,6 +59,22 @@ export default function Lab({ algorithm, env, team }: LabProps) {
   useEffect(() => () => engine.dispose(), [engine]);
 
   const [view, setView] = useState<ViewOptions>(DEFAULT_VIEW);
+  const root = useRef<HTMLDivElement>(null);
+
+  // A link can describe a whole experiment after its # (see share.ts): on arrival, and for links on this same page.
+  useEffect(() => {
+    const open = (event?: Event) => {
+      const link = decode(window.location.hash);
+      if (!link) return;
+      engine.apply(link, algorithm);
+      setView((v) => ({ ...v, dim: link.dim ?? '3d', layer: link.layer ?? 'values' }));
+      if (event || algorithm) root.current?.scrollIntoView({ behavior: 'smooth' });
+    };
+    open();
+    window.addEventListener('hashchange', open);
+    return () => window.removeEventListener('hashchange', open);
+  }, [engine, algorithm]);
+
   const [brush, setBrush] = useState<Tile | null>(null);
   const [hover, setHover] = useState<{ pane: number; state: number } | null>(null);
 
@@ -57,28 +82,13 @@ export default function Lab({ algorithm, env, team }: LabProps) {
   const main = engine.panes[engine.panes.length - 1];
   const editing = brush !== null;
 
-  // Arrow keys / WASD move the agent in "play yourself".
-  useEffect(() => {
-    if (!engine.play) return;
-    const keys: Record<string, number> = { ArrowUp: 0, w: 0, ArrowRight: 1, d: 1, ArrowDown: 2, s: 2, ArrowLeft: 3, a: 3 };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') return engine.stopPlay();
-      if (e.key in keys) {
-        e.preventDefault();
-        engine.playMove(keys[e.key]);
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [engine, engine.play]);
-
   const onHover = useCallback((pane: number) => (state: number | null) => setHover(state === null ? null : { pane, state }), []);
   const hoverHandlers = useMemo(() => [onHover(0), onHover(1)], [onHover]);
 
   const View = view.dim === '3d' ? GridView3D : GridView2D;
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[300px_minmax(0,1fr)]">
+    <div ref={root} className="grid scroll-mt-20 gap-5 lg:grid-cols-[300px_minmax(0,1fr)]">
       {/* ---------------------------------------------------------------- controls */}
       <aside className="space-y-4">
         <Section title="World">
@@ -180,7 +190,8 @@ export default function Lab({ algorithm, env, team }: LabProps) {
               />
             </div>
           )}
-          {view.dim === '3d' && <span className="ml-auto hidden font-mono text-[11px] text-steel sm:inline">drag to orbit · scroll to zoom</span>}
+          <span className="ml-auto hidden font-mono text-[11px] text-steel xl:inline">{view.dim === '3d' && 'drag to orbit · scroll to zoom'}</span>
+          <ShareButton link={() => encode(snapshot(engine, view))} />
         </div>
 
         <div className={`grid gap-4 ${comparing ? 'md:grid-cols-2' : ''}`}>
@@ -188,16 +199,17 @@ export default function Lab({ algorithm, env, team }: LabProps) {
             <div key={`${i}-${pane.info.id}-${engine.nAgents}-${engine.world.layout.length}x${engine.world.layout[0].length}`} className="panel overflow-hidden">
               <PaneHud engine={engine} index={i} />
               <div className="viewport bg-ink" data-live={engine.running || engine.replaying || !!engine.playback}>
+                {engine.play && i === engine.panes.length - 1 && <PlayPad engine={engine} name={pane.info.name} accent={accentOf(pane.info.id, false)} />}
                 <View
                   engine={engine}
                   index={i}
-                  options={view.layer === 'q' && view.dim === '3d' ? { ...view, layer: 'values' } : view}
+                  options={engine.secret ? SECRET[view.dim] : view.layer === 'q' && view.dim === '3d' ? { ...view, layer: 'values' } : view}
                   accent={accentOf(pane.info.id, i < engine.panes.length - 1)}
                   brush={brush}
                   onHover={hoverHandlers[i]}
                 />
               </div>
-              <Readout engine={engine} index={i} state={hover?.pane === i ? hover.state : null} />
+              <Readout engine={engine} index={i} state={hover?.pane === i && !engine.secret ? hover.state : null} />
             </div>
           ))}
         </div>
@@ -236,7 +248,7 @@ function PaneHud({ engine, index }: { engine: LabEngine; index: number }) {
   const shown = engine.countShown(index);
   if (engine.rewind !== null) status = 'back in time';
   if (engine.playback?.kind === 'watch') status = 'greedy episode';
-  if (engine.play && index === engine.panes.length - 1) status = 'you are playing';
+  if (engine.play && index === engine.panes.length - 1) status = engine.play.rival ? 'you against it' : 'you are playing';
 
   return (
     <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-line px-4 py-3">

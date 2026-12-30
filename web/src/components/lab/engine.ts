@@ -13,11 +13,14 @@ import { ACTIONS, GridEnv, type GridRewards, type Tile } from '@/rl/grid';
 import { defaultParams, getAlgorithm, makeAgent, makeTeamAgent, type AlgorithmInfo } from '@/rl/registry';
 import { TEAM_ACTIONS, TeamEnv, TeamTrainer, look } from '@/rl/team';
 import { Trainer, type Rollout } from '@/rl/trainer';
+import { paramsFor, type Shared } from './share';
 import { Film, beliefsIn, still, type Frame } from './film';
 
 export const CROWD = 100;
 const WATCH_STEP_MS = 140;
 const CROWD_STEP_MS = 90;
+/** How long the marker takes to glide to the next cell when the visitor plays. */
+const GLIDE_MS = 110;
 const NOTIFY_MS = 50;
 /** How long the film of a whole training lasts when it is played back. */
 const REPLAY_MS = 9000;
@@ -56,6 +59,26 @@ export interface Pane {
 
 export type Playback = { kind: 'watch' | 'crowd'; start: number; stepMs: number } | null;
 
+/** Somebody walking the world outside training: the visitor, or the agent challenged. */
+export interface Walker {
+  env: GridEnv;
+  state: number;
+  ret: number;
+  done: boolean;
+  /** Really over (goal or hole), not cut by the step limit. */
+  terminated: boolean;
+  trail: number[];
+}
+
+/** The visitor plays, alone or against the agent. */
+export interface Play extends Walker {
+  /** The agent walks the same world with the same luck, one move for each of yours. */
+  rival: Walker | null;
+  /** When the last move was made: markers glide from the cell before. */
+  movedAt: number;
+  verdict: 'you' | 'agent' | 'draw' | null;
+}
+
 export interface Marker {
   /** Continuous (row, col): between two cells while moving. */
   row: number;
@@ -64,6 +87,8 @@ export interface Marker {
   fate: 'goal' | 'hole' | 'cliff' | 'timeout' | null;
   /** Which agent of the team it is; 0 when there is only one. */
   agent: number;
+  /** The visitor, not an agent. */
+  you?: boolean;
 }
 
 /** What an agent believes in every cell: what the tiles and the arrows show. */
@@ -100,7 +125,9 @@ export class LabEngine {
   rewind: number | null = null;
   private replayStart: number | null = null;
   /** Manual control: the visitor is the agent. */
-  play: { env: GridEnv; state: number; ret: number; done: boolean; trail: number[] } | null = null;
+  play: Play | null = null;
+  /** Challenges won by the visitor, won by the agent, and drawn, on this world. */
+  tally = { you: 0, agent: 0, draw: 0 };
 
   version = 0;
   private listeners = new Set<() => void>();
@@ -140,6 +167,7 @@ export class LabEngine {
 
   dispose() {
     cancelAnimationFrame(this.raf);
+    this.raf = 0; // React may mount the same engine again
     this.listeners.clear();
   }
 
@@ -180,6 +208,7 @@ export class LabEngine {
   reset() {
     this.pause();
     this.live();
+    this.play = null;
     this.panes = this.panes.map((p) => this.makePane(p.info.id, p.params));
     this.notify();
   }
@@ -188,6 +217,34 @@ export class LabEngine {
   setSeed(seed: number) {
     this.seed = seed;
     this.reset();
+  }
+
+  /** Set the lab up as a link says. `fixed` is the algorithm of the page, which a link cannot change. */
+  apply(link: Shared, fixed?: string) {
+    const belongs = (id: string | undefined) => (id && (getAlgorithm(id)?.kind === 'team') === this.team ? id : undefined);
+    const main = fixed ?? belongs(link.algo) ?? this.panes[this.panes.length - 1].info.id;
+    const versus = belongs(link.versus);
+    const before = { world: this.world, worldId: this.worldId };
+    if (link.world) [this.world, this.worldId] = [link.world, 'custom'];
+    else if (link.worldId) [this.world, this.worldId] = [worldFromPreset(link.worldId), link.worldId];
+    this.pause();
+    this.live();
+    this.play = null;
+    this.eyes = 0;
+    this.seed = link.seed;
+    const build = () => {
+      const pane = (id: string, params: Params) => this.makePane(id, paramsFor(getAlgorithm(id)!, params));
+      this.panes = [...(versus ? [pane(versus, link.versusParams)] : []), pane(main, link.params)];
+    };
+    try {
+      build();
+    } catch {
+      // A world these agents cannot live in, for example one goal for two: keep the one we had.
+      Object.assign(this, before);
+      build();
+    }
+    if (link.train) this.trainEpisodes(link.train);
+    else this.notify();
   }
 
   setAlgorithm(index: number, algoId: string) {
@@ -214,6 +271,7 @@ export class LabEngine {
   }
 
   setWorld(worldId: string) {
+    this.tally = { you: 0, agent: 0, draw: 0 };
     this.eyes = 0;
     this.worldId = worldId;
     this.world = worldFromPreset(worldId);
@@ -226,6 +284,7 @@ export class LabEngine {
     this.world = { ...this.world, ...change };
     this.worldId = 'custom';
     this.play = null;
+    this.tally = { you: 0, agent: 0, draw: 0 };
     this.reset();
   }
 
@@ -332,7 +391,8 @@ export class LabEngine {
 
     if (this.running) this.advance(dt);
     if (this.replayStart !== null) this.advanceReplay(now);
-    const animating = this.running || this.replayStart !== null || this.playbackActive(now);
+    const playing = this.advancePlay(now);
+    const animating = this.running || playing || this.replayStart !== null || this.playbackActive(now);
     this.notify(now, false);
     if (animating) this.wake();
     else this.notify();
@@ -513,7 +573,18 @@ export class LabEngine {
     };
 
     if (this.rewind !== null) return [];
-    if (this.play && index === this.panes.length - 1) return [at(this.play.state)];
+    if (this.play && index === this.panes.length - 1) {
+      const f = Math.min(1, (now - this.play.movedAt) / GLIDE_MS);
+      const walker = (w: Walker, you: boolean): Marker => {
+        const fate = w.done && f >= 1 ? this.fate(env, { states: w.trail, ret: w.ret, terminated: w.terminated }) : null;
+        const [r1, c1] = env.toCell(w.state);
+        const [r0, c0] = env.toCell(w.trail[w.trail.length - 2] ?? w.state);
+        const e = Math.abs(r1 - r0) + Math.abs(c1 - c0) > 1 || (w.done && !this.play!.done) ? 1 : f * (2 - f);
+        return { row: r0 + (r1 - r0) * e, col: c0 + (c1 - c0) * e, fate, agent: 0, you };
+      };
+      const you = walker(this.play, true);
+      return this.play.rival ? [walker(this.play.rival, false), you] : [you];
+    }
 
     if (this.playback && pane.playback) {
       const t = this.playbackStep(now);
@@ -540,7 +611,7 @@ export class LabEngine {
     const pane = this.panes[index];
     const past = this.past(index);
     if (past) return past.trails;
-    if (this.play && index === this.panes.length - 1) return [this.play.trail];
+    if (this.play && index === this.panes.length - 1) return this.play.rival ? [this.play.trail, this.play.rival.trail] : [this.play.trail];
     if (this.playback?.kind === 'watch' && pane.playback) {
       const t = Math.floor(this.playbackStep(now));
       return pane.playback.map((r) => r.states.slice(0, t + 1));
@@ -607,24 +678,70 @@ export class LabEngine {
   }
 
   // ------------------------------------------------------------ play yourself
-  startPlay() {
+  /** `versus`: against the agent, which plays its greedy policy. */
+  startPlay(versus = false) {
     this.pause();
     this.stopPlayback();
-    const env = this.makeEnv();
-    const state = env.reset();
-    this.play = { env, state, ret: 0, done: false, trail: [state] };
+    this.live();
+    // The same seed for both: on slippery ice the k-th move slips the same way for you and for the agent.
+    const luck = Math.floor(Math.random() * 2 ** 31);
+    const walker = (): Walker => {
+      const env = this.makeEnv(luck);
+      const state = env.reset();
+      return { env, state, ret: 0, done: false, terminated: false, trail: [state] };
+    };
+    this.play = { ...walker(), rival: versus ? walker() : null, movedAt: -Infinity, verdict: null };
     this.notify();
   }
 
+  private walk(w: Walker, action: number) {
+    const res = w.env.step(action);
+    w.state = res.state;
+    w.ret += res.reward;
+    w.trail = [...w.trail, res.state];
+    w.terminated = res.terminated;
+    w.done = res.terminated || res.truncated;
+  }
+
+  /** One move of the visitor; the agent answers at the same time. */
   playMove(action: number) {
     const p = this.play;
     if (!p || p.done) return;
-    const res = p.env.step(action);
-    p.state = res.state;
-    p.ret += res.reward;
-    p.trail = [...p.trail, res.state];
-    p.done = res.terminated || res.truncated;
+    this.walk(p, action);
+    this.rivalMoves(p);
+    p.movedAt = performance.now();
+    this.judge(p);
+    this.wake();
     this.notify();
+  }
+
+  private rivalMoves({ rival }: Play) {
+    const { trainer } = this.panes[this.panes.length - 1];
+    if (rival && !rival.done && trainer instanceof Trainer) this.walk(rival, trainer.agent.act(rival.state, true));
+  }
+
+  private judge(p: Play) {
+    if (!p.rival || !p.done || !p.rival.done || p.verdict) return;
+    const gap = p.ret - p.rival.ret;
+    p.verdict = Math.abs(gap) < 1e-9 ? 'draw' : gap > 0 ? 'you' : 'agent';
+    this.tally[p.verdict]++;
+  }
+
+  /** Between moves: glide, and once the visitor is done let the agent finish. True while something moves. */
+  private advancePlay(now: number): boolean {
+    const p = this.play;
+    if (!p) return false;
+    if (p.done && p.rival && !p.rival.done && now - p.movedAt >= WATCH_STEP_MS) {
+      this.rivalMoves(p);
+      p.movedAt = now;
+      this.judge(p);
+    }
+    return now - p.movedAt < GLIDE_MS || (p.done && !!p.rival && !p.rival.done);
+  }
+
+  /** During a challenge the page must not show what the agent knows: it would give the answer away. */
+  get secret(): boolean {
+    return !!this.play?.rival && !this.play.verdict;
   }
 
   stopPlay() {

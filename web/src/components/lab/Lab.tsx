@@ -69,7 +69,7 @@ export default function Lab({ algorithm, env, team }: LabProps) {
   useEffect(() => {
     const open = (event?: Event) => {
       const link = decode(window.location.hash);
-      if (!link) return;
+      if (!link || link.controlId) return; // a continuous world: ControlLab's
       engine.apply(link, algorithm);
       setView((v) => ({ ...v, dim: link.dim ?? '3d', layer: link.layer ?? 'values' }));
       if (event || algorithm) root.current?.scrollIntoView({ behavior: 'smooth' });
@@ -93,7 +93,7 @@ export default function Lab({ algorithm, env, team }: LabProps) {
   return (
     <div ref={root} className="grid scroll-mt-20 gap-5 lg:grid-cols-[300px_minmax(0,1fr)]">
       {/* ---------------------------------------------------------------- controls */}
-      <aside className="space-y-4">
+      <aside className="order-last space-y-4 lg:order-none">
         <Section title="World">
           <div className="flex flex-wrap gap-1.5">
             {presets.map((p) => (

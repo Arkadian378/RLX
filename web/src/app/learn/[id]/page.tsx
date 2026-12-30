@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowLeft, ArrowRight, FileCode2, PenLine } from 'lucide-react';
 import BanditLab from '@/components/lab/BanditLab';
-import Lab from '@/components/lab/Lab';
+import LessonLab from '@/components/lab/LessonLab';
 import Markdown from '@/components/site/Markdown';
 import Tex from '@/components/site/Tex';
 import { explanation } from '@/lib/content';
@@ -25,6 +25,7 @@ const SOURCES: Record<string, [string | null, string]> = {
   dyna_q_plus: [null, 'web/src/rl/algorithms/dyna.ts'],
   prioritized_sweeping: [null, 'web/src/rl/algorithms/sweeping.ts'],
   mcts: [null, 'web/src/rl/algorithms/mcts.ts'],
+  semi_gradient_sarsa: [null, 'web/src/rl/algorithms/semi_gradient.ts'],
   sarsa_lambda: [null, 'web/src/rl/algorithms/traces.ts'],
   q_lambda: [null, 'web/src/rl/algorithms/traces.ts'],
   dqn: [null, 'web/src/rl/algorithms/dqn.ts'],
@@ -89,7 +90,7 @@ export default async function AlgorithmPage({ params }: PageProps<'/learn/[id]'>
                 <p className="font-semibold text-frost">The explanation is being written.</p>
                 <p className="mt-1 text-sm text-steel">
                   {algorithm
-                    ? 'Meanwhile the lab below is fully working: train the agent, move the sliders, and point at a cell to read what it believes.'
+                    ? 'Meanwhile the lab below is fully working: train the agent, move the sliders, and look at what it believes.'
                     : 'The box above already has its update rule.'}
                 </p>
               </div>
@@ -127,7 +128,7 @@ export default async function AlgorithmPage({ params }: PageProps<'/learn/[id]'>
         ) : algorithm.kind === 'bandit' ? (
           <BanditLab />
         ) : (
-          <Lab algorithm={algorithm.id} />
+          <LessonLab algorithm={algorithm.id} />
         )}
       </section>
 

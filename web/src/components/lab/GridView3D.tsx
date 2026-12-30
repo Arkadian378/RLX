@@ -32,11 +32,11 @@ export default function GridView3D(props: Props) {
   const { rows, cols } = props.engine.panes[props.index].env;
   const span = Math.max(rows, cols);
   return (
-    <div className="relative w-full" style={{ aspectRatio: rows > cols ? '4 / 5' : cols > rows * 1.8 ? '2 / 1' : '4 / 3' }}>
+    <div className="relative h-[clamp(320px,60vh,660px)] w-full">
       <Canvas
         frameloop="demand"
         dpr={[1, 2]}
-        camera={{ position: [0, span * 1.05, span * 0.95], fov: 40, near: 0.1, far: 200 }}
+        camera={{ position: [0, span * 1.05, span * 0.95], fov: FOV, near: 0.1, far: 200 }}
         gl={{ antialias: true, powerPreference: 'high-performance' }}
         onPointerLeave={() => props.onHover(null)}
       >
@@ -45,6 +45,7 @@ export default function GridView3D(props: Props) {
         <ambientLight intensity={0.7} />
         <directionalLight position={[span, span * 2, span * 0.6]} intensity={1.4} />
         <pointLight position={[-span, span, -span]} intensity={40} color="#C1123F" distance={span * 4} />
+        <FitCamera rows={rows} cols={cols} />
         <World {...props} />
         <DotField size={span * 4} position={[0, -0.02, 0]} shift={span % 2 ? 0.5 : 0} />
         <OrbitControls
@@ -61,6 +62,28 @@ export default function GridView3D(props: Props) {
       </Canvas>
     </div>
   );
+}
+
+const FOV = 38;
+/** Where the camera looks from: above, a little from the front. */
+const LOOK_FROM = new THREE.Vector3(0, 1.05, 0.82).normalize();
+
+/** Step back just enough to see the whole board, whatever the shape of the view. */
+function FitCamera({ rows, cols }: { rows: number; cols: number }) {
+  const { camera, size, invalidate } = useThree();
+  const controls = useThree((s) => s.controls) as { target: THREE.Vector3; update: () => void } | null;
+  const aspect = size.width / size.height;
+  useEffect(() => {
+    const half = Math.tan((FOV * Math.PI) / 360);
+    const tall = (rows / 2 + 0.9) * LOOK_FROM.y + 0.6;
+    const wide = (cols / 2 + 0.9) / aspect;
+    const near = (rows / 2) * LOOK_FROM.z * 0.6; // the front row is closer than the centre
+    camera.position.copy(LOOK_FROM).multiplyScalar(Math.max(tall, wide) / half + near);
+    controls?.target.set(0, 0.35, 0);
+    controls?.update();
+    invalidate();
+  }, [camera, controls, rows, cols, aspect, invalidate]);
+  return null;
 }
 
 const BASE = 0.12;

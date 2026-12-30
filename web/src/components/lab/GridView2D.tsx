@@ -37,7 +37,8 @@ export default function GridView2D({ engine, index, options, accent, brush, onHo
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const w = wrap.clientWidth;
       const layout = engine.world.layout;
-      const h = Math.round((w * layout.length) / layout[0].length);
+      // As tall as the board asks for, but never taller than what fits on the screen with the controls.
+      const h = Math.round(Math.min((w * layout.length) / layout[0].length, Math.max(320, window.innerHeight * 0.6)));
       if (w === size.w && h === size.h && dpr === size.dpr) return;
       size = { w, h, dpr };
       canvas.width = w * dpr;

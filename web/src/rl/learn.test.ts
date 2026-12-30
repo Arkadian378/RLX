@@ -8,6 +8,8 @@ import { describe, it } from 'node:test';
 import type { TabularAgent } from './agent';
 import { BanditTestbed, EpsilonGreedy, GradientBandit, UCB, runTestbed, type BanditAgent } from './algorithms/bandits';
 import { MonteCarloControl } from './algorithms/mc';
+import type { TreeNode } from './algorithms/mcts';
+import { MuZero } from './algorithms/muzero';
 import { NStepSarsa } from './algorithms/nstep';
 import { SarsaLambda } from './algorithms/traces';
 import { ExpectedSarsa, QLearning, Sarsa } from './algorithms/td';
@@ -30,7 +32,7 @@ function trained(algo: string, envId: string, episodes: number, params = {}, see
 }
 
 describe('learning at all', () => {
-  for (const { id } of ALGORITHMS.filter((a) => a.kind === 'online' && a.id !== 'mcts')) {
+  for (const { id } of ALGORITHMS.filter((a) => a.kind === 'online' && !['mcts', 'muzero'].includes(a.id))) {
     it(`${id} finds the shortest path in GridWorld`, () => {
       const { trainer } = trained(id, 'gridworld', 500, { gamma: 0.95 });
       assert.equal(trainer.rollout().ret, 3); // 8 steps: 10 - 7
@@ -86,6 +88,24 @@ describe('planning at decision time', () => {
   it('MCTS learns nothing in advance, and thinks better when it thinks longer', () => {
     const [short, long] = [steps(10), steps(400)];
     assert.ok(long < 14 && long < short / 2, `${short} steps with 10 simulations, ${long} with 400`);
+  });
+});
+
+describe('planning inside a learned model', () => {
+  it('MuZero finds the shortest path, and its model knows what the goal is worth', () => {
+    const env = makeEnv('gridworld', 5);
+    const agent = new MuZero(env, { gamma: 0.95, lr: 1e-3, simulations: 20, c: 1.25, noise: 0.5, batch: 32 }, 5);
+    const trainer = new Trainer(env, agent, 5);
+    while (trainer.totalSteps < 3500) trainer.step();
+    const { ret, states } = trainer.rollout();
+    assert.equal(ret, 3);
+    const before = states[states.length - 2];
+    const last = env.P[before].findIndex(([o]) => o.done);
+    const { reward } = agent.imagine(agent.represent(before), last);
+    assert.ok(Math.abs(reward - 10) < 2, `imagined a reward of ${reward}, it is 10`);
+    // Every node of its tree has a place on the map.
+    const places = (n: TreeNode): number[] => [n.state, ...n.edges.flatMap((e) => [...e.next.values()].flatMap(places))];
+    assert.ok(places(agent.thought!).every((c) => env.tile(c) !== '#'));
   });
 });
 

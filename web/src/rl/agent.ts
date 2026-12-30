@@ -11,6 +11,7 @@
  * Hyperparameters live in `params` and are read every time they are used, so
  * a slider moved in the middle of training takes effect on the next update.
  */
+import type { TreeNode } from './algorithms/mcts';
 import type { GridEnv } from './grid';
 import type { Input, MLP, ReplayBuffer } from './nn';
 import { Rng, argmaxRandom } from './random';
@@ -38,6 +39,8 @@ export interface NetworkInfo {
   outputs: readonly string[];
   /** In a team: whose network it is, or 'state' when it reads the full state. */
   of?: number | 'state';
+  /** What it is given in a cell, when that is not simply what the agent perceives. */
+  see?: (state: number) => Input;
 }
 
 export abstract class Agent {
@@ -70,6 +73,14 @@ export abstract class Agent {
   /** Eligibility of every state (its most eligible action), if the agent keeps traces. */
   traces(): Float64Array | null {
     return null;
+  }
+  /** The tree behind its last decision, if it searches. */
+  get thought(): TreeNode | null {
+    return null;
+  }
+  /** Every decision is a search: one step takes long enough to look at the clock. */
+  get searches(): boolean {
+    return false;
   }
   /** The networks it learns with, if any, and what they are given for a state. */
   networks(): NetworkInfo[] {

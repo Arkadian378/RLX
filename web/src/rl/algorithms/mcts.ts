@@ -35,8 +35,7 @@ export interface TreeNode {
 
 export class MCTS extends Agent {
   root: TreeNode | null = null;
-  /** The tree behind the last decision, whole: for the pictures. */
-  thought: TreeNode | null = null;
+  private decided: TreeNode | null = null;
   /** The values and visit counts of the roots so far: all it has to show on the map. */
   private readonly V: Float64Array;
   private readonly pi: Float64Array[];
@@ -60,7 +59,7 @@ export class MCTS extends Agent {
   act(state: number): number {
     if (this.root?.state !== state) this.root = this.node(state, false);
     this.think(this.root, Math.round(this.params.simulations));
-    this.thought = this.root;
+    this.decided = this.root;
     const visits = this.root.edges.map((e) => e.visits);
     this.V[state] = Math.max(...this.root.edges.map((e) => (e.visits ? e.q : -Infinity)));
     this.pi[state] = Float64Array.from(visits, (n) => n / visits.reduce((a, b) => a + b, 0));
@@ -137,6 +136,15 @@ export class MCTS extends Agent {
       state = o.next;
     }
     return G;
+  }
+
+  /** Whole, as it was when it decided: `root` has already moved on. */
+  get thought(): TreeNode | null {
+    return this.decided;
+  }
+
+  get searches(): boolean {
+    return true;
   }
 
   values(): Float64Array {

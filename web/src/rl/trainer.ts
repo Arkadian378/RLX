@@ -7,7 +7,6 @@
  * once per frame to watch every move, thousands of times to train fast.
  */
 import { Agent, PlanningAgent } from './agent';
-import { MCTS } from './algorithms/mcts';
 import { Curve } from './curve';
 import type { GridEnv } from './grid';
 
@@ -108,7 +107,7 @@ export class Trainer extends TrainLoop {
     this.env = env;
     this.agent = agent;
     this.planning = agent instanceof PlanningAgent;
-    this.slow = this.planning || agent instanceof MCTS;
+    this.slow = this.planning || agent.searches;
     this.evalEnv = env.clone(seed === undefined ? undefined : seed + 7919);
     if (seed !== undefined) env.reset(seed);
   }

@@ -6,7 +6,7 @@
  */
 import type { NetworkInfo, Params } from '@/rl/agent';
 import type { Input } from '@/rl/nn';
-import { MCTS, type TreeNode } from '@/rl/algorithms/mcts';
+import type { TreeNode } from '@/rl/algorithms/mcts';
 import { ENV_PRESETS, getPreset } from '@/rl/envs';
 import { ACTIONS, GridEnv, type GridConfig, type GridRewards, type Tile } from '@/rl/grid';
 import { defaultParams, getAlgorithm, makeAgent, makeTeamAgent, type AlgorithmInfo } from '@/rl/registry';
@@ -186,7 +186,7 @@ export class LabEngine extends Player<Pane> implements Insight {
   apply(link: Shared, fixed?: string) {
     const belongs = (id: string | undefined) => {
       const kind = id && getAlgorithm(id)?.kind;
-      return kind && (kind === 'team') === this.team && kind !== 'control' && kind !== 'bandit' ? id : undefined;
+      return kind && (kind === 'team') === this.team && (kind === 'team' || kind === 'online' || kind === 'planning') ? id : undefined;
     };
     const main = fixed ?? belongs(link.algo) ?? this.panes[this.panes.length - 1].info.id;
     const versus = belongs(link.versus);
@@ -534,9 +534,9 @@ export class LabEngine extends Player<Pane> implements Insight {
   }
 
   /** What a network is given when the agents are in `cells`. */
-  private inputOf(index: number, { of }: NetworkInfo, cells: readonly number[]): Input {
+  private inputOf(index: number, { of, see }: NetworkInfo, cells: readonly number[]): Input {
     const { trainer } = this.panes[index];
-    if (!(trainer instanceof TeamTrainer)) return trainer.agent.perceive(cells[0]);
+    if (!(trainer instanceof TeamTrainer)) return see ? see(cells[0]) : trainer.agent.perceive(cells[0]);
     const view = look(trainer.env, cells);
     return of === 'state' ? view.state : view.obs[of ?? 0];
   }
@@ -580,7 +580,7 @@ export class LabEngine extends Player<Pane> implements Insight {
   tree(index: number): TreeNode | null {
     if (this.rewind !== null || this.play || this.playback?.kind === 'crowd') return null;
     const { agent } = this.panes[index].trainer;
-    return agent instanceof MCTS ? agent.thought : null;
+    return 'thought' in agent ? agent.thought : null;
   }
 
   /** Names of the actions, in the order of a row of Q. */

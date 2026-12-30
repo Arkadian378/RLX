@@ -148,7 +148,9 @@ export default function Lab({ algorithm, env, team }: LabProps) {
                     ? 'plans with the model'
                     : pane.info.kind === 'team'
                       ? `${engine.nAgents} agents, each sees ${SIGHT} cells around`
-                      : 'learns from experience'}
+                      : 'searches' in pane.trainer.agent && pane.trainer.agent.searches
+                        ? 'thinks before every move'
+                        : 'learns from experience'}
                 </p>
                 {pane.info.params.map((spec) => (
                   <ParamSlider key={spec.key} spec={spec} value={pane.params[spec.key]} onChange={(v) => engine.setParam(i, spec.key, v)} />

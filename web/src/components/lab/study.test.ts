@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { ALGORITHMS, defaultParams, getAlgorithm } from '@/rl/registry';
 import { worldFromPreset } from './engine';
-import { mean, runSeed, sweepValues } from './study';
+import { runSeed } from './run-seed';
+import { mean, sweepValues } from './study';
 
 describe('studies over many seeds', () => {
   const job = { group: 0, algo: 'q_learning', params: defaultParams(getAlgorithm('q_learning')!), world: worldFromPreset('cliffwalking'), episodes: 250, seed: 1 };

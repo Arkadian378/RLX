@@ -10,7 +10,8 @@ import { Layers, SlidersHorizontal, Square } from 'lucide-react';
 import type { ParamSpec } from '@/rl/registry';
 import { C, accentOf, css, fmt, type RGB } from './colors';
 import type { LabEngine } from './engine';
-import { Study, deviation, mean, sweepValues, type Job } from './study';
+import type { Job } from './run-seed';
+import { Study, deviation, mean, sweepValues } from './study';
 import { Btn, Segmented } from './ui';
 
 const SEEDS = ['10', '30', '100'] as const;

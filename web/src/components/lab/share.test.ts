@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { getAlgorithm, defaultParams } from '@/rl/registry';
+import { controlParams, defaultParams, getAlgorithm } from '@/rl/registry';
 import { decode, encode, paramsFor, type Shared } from './share';
 
 const plain: Shared = { algo: 'q_learning', params: {}, versusParams: {}, worldId: 'cliffwalking', seed: 0, train: 0 };
@@ -19,6 +19,14 @@ describe('links to an experiment', () => {
   it('carry a world drawn by hand', () => {
     const world = { layout: ['S.#', 'HCG'], rewards: { step: -0.5, goal: 3, hole: -1, cliff: -20 }, slip: 0.25, maxSteps: 80 };
     assert.deepEqual(decode(encode({ ...plain, worldId: 'custom', world }))!.world, world);
+  });
+
+  it('carry a continuous world, with only what differs from its own defaults', () => {
+    const info = getAlgorithm('ppo')!;
+    const hash = encode({ ...plain, algo: 'ppo', worldId: undefined, controlId: 'rocket', params: { ...controlParams(info, 'rocket'), gamma: 0.9 }, train: 50 });
+    assert.equal(hash, 'a=ppo&w=rocket&gamma=0.9&train=50');
+    const back = decode(hash)!;
+    assert.deepEqual([back.controlId, back.worldId, back.algo], ['rocket', undefined, 'ppo']);
   });
 
   it('ignore nonsense', () => {

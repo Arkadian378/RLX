@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { ArrowLeft, ArrowRight, FileCode2, PenLine } from 'lucide-react';
 import BanditLab from '@/components/lab/BanditLab';
 import LessonLab from '@/components/lab/LessonLab';
+import MatrixLab from '@/components/lab/MatrixLab';
 import Markdown from '@/components/site/Markdown';
 import Tex from '@/components/site/Tex';
 import { explanation } from '@/lib/content';
@@ -37,6 +38,8 @@ const SOURCES: Record<string, [string | null, string]> = {
   centralised_critics: [null, 'web/src/rl/algorithms/mappo.ts'],
   value_decomposition: [null, 'web/src/rl/algorithms/vdn.ts'],
   qmix: [null, 'web/src/rl/algorithms/qmix.ts'],
+  vdn_vs_qmix: [null, 'web/src/rl/matrix.ts'],
+  muzero: [null, 'web/src/rl/algorithms/muzero.ts'],
 };
 
 export function generateStaticParams() {
@@ -127,6 +130,8 @@ export default async function AlgorithmPage({ params }: PageProps<'/learn/[id]'>
           </div>
         ) : algorithm.kind === 'bandit' ? (
           <BanditLab />
+        ) : algorithm.kind === 'matrix' ? (
+          <MatrixLab />
         ) : (
           <LessonLab algorithm={algorithm.id} />
         )}

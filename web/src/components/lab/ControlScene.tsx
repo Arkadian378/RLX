@@ -42,7 +42,7 @@ export function Landscape({ engine }: { engine: ControlEngine }) {
   );
 }
 
-function Scene({ children }: { children: React.ReactNode }) {
+export function Scene({ children }: { children: React.ReactNode }) {
   return (
     <Canvas frameloop="demand" dpr={[1, 2]} camera={{ position: [0, 3, 9], fov: FOV, near: 0.1, far: 200 }} gl={{ antialias: true }}>
       <color attach="background" args={[GROUND]} />
@@ -60,7 +60,7 @@ function Scene({ children }: { children: React.ReactNode }) {
 }
 
 /** Put the camera where a box this large fits, whatever the shape of the view. */
-function Frame({ width, height, depth, centre, from }: { width: number; height: number; depth: number; centre: readonly [number, number, number]; from: readonly [number, number, number] }) {
+export function Frame({ width, height, depth, centre, from }: { width: number; height: number; depth: number; centre: readonly [number, number, number]; from: readonly [number, number, number] }) {
   const { camera, size, invalidate, get } = useThree();
   const controls = useThree((s) => s.controls) as { target: THREE.Vector3; update: () => void } | null;
   const aspect = size.width / size.height;

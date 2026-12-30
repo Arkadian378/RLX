@@ -17,6 +17,7 @@ import { MAPPO } from './algorithms/mappo';
 import { MonteCarloControl } from './algorithms/mc';
 import { MCTS } from './algorithms/mcts';
 import { NStepSarsa } from './algorithms/nstep';
+import { MuZero } from './algorithms/muzero';
 import { PPO } from './algorithms/ppo';
 import { QMIX } from './algorithms/qmix';
 import { SemiGradientSarsa } from './algorithms/semi_gradient';
@@ -27,8 +28,8 @@ import { ExpectedSarsa, QLearning, Sarsa } from './algorithms/td';
 import { SarsaLambda, WatkinsQ } from './algorithms/traces';
 import { VDN } from './algorithms/vdn';
 
-/** `team`: several agents learning in the same world (see team.ts). `control`: only for continuous worlds (control.ts). */
-export type Kind = 'online' | 'planning' | 'bandit' | 'team' | 'control';
+/** `team`: several agents learning in the same world (see team.ts). `control`: only for continuous worlds (control.ts). `matrix`: a duel over tables of payoffs (matrix.ts). */
+export type Kind = 'online' | 'planning' | 'bandit' | 'team' | 'control' | 'matrix';
 
 export interface ParamSpec {
   key: string;
@@ -513,6 +514,26 @@ export const ALGORITHMS: AlgorithmInfo[] = [
     control: { make: inControl(PPO), params: { lr: 10 ** -3.25, horizon: 1024, epochs: 6 }, worlds: { pendulum: { gamma: 0.95 }, acrobot: { lr: 1e-3 } }, defaultEnv: 'rocket' },
   },
   {
+    id: 'muzero',
+    name: 'MuZero',
+    family: 'deep',
+    reference: 'Schrittwieser et al. 2020',
+    kind: 'online',
+    unit: 'episode',
+    summary: 'Tree search without being told the rules: it learns a model of its own, and imagines inside it.',
+    rule: '\\begin{aligned} z^0 &= h_\\theta(o) \\qquad r^k, z^k = g_\\theta(z^{k-1}, a^k) \\qquad \\mathbf{p}^k, v^k = f_\\theta(z^k) \\\\ \\mathcal{L} &= \\textstyle\\sum_{k=0}^{K} \\ell^r(u_{t+k}, r^k) + \\ell^v(G_{t+k}, v^k) + \\ell^p(\\boldsymbol{\\pi}_{t+k}, \\mathbf{p}^k)\\end{aligned}',
+    params: [
+      gamma(0.95),
+      lr(),
+      { key: 'simulations', label: 'simulations', symbol: 'n', min: 2, max: 100, step: 1, default: 20, hint: 'Moves imagined before every real one, all inside its own model.' },
+      { key: 'c', label: 'trust in the policy', symbol: 'c', min: 0.1, max: 4, step: 0.05, default: 1.25, hint: 'Weight of the bonus for moves the network likes and the search has seen little.' },
+      { key: 'noise', label: 'noise', symbol: '\\epsilon', min: 0, max: 1, step: 0.05, default: 0.5, hint: 'Randomness added to the first move of every search, so that it keeps trying.' },
+      batch,
+    ],
+    defaultEnv: 'gridworld',
+    make: onGrid(MuZero),
+  },
+  {
     id: 'independent_learners',
     name: 'Independent learners',
     family: 'marl',
@@ -563,6 +584,18 @@ export const ALGORITHMS: AlgorithmInfo[] = [
     params: [gamma(0.95), lr(), epsilon(), batch, targetEvery(50)],
     defaultEnv: 'switch',
     makeTeam: team(QMIX),
+  },
+  {
+    id: 'vdn_vs_qmix',
+    name: 'QMIX against VDN',
+    family: 'marl',
+    reference: 'Rashid et al. 2018',
+    kind: 'matrix',
+    unit: 'game',
+    summary: 'What can a team value express? Two small games, solved by one method and missed by the other.',
+    rule: '\\underbrace{Q_{\\text{tot}} = \\textstyle\\sum_i Q_i}_{\\text{VDN}} \\;\\subset\\; \\underbrace{\\tfrac{\\partial Q_{\\text{tot}}}{\\partial Q_i} \\ge 0}_{\\text{QMIX}} \\;\\subset\\; \\text{every } Q_{\\text{tot}}(\\mathbf{s},\\mathbf{a})',
+    params: [{ ...gamma(1) }, { ...lr() }, { ...epsilon(1), hint: 'Probability of a random action. At 1 the team tries every joint action equally often, as in the paper.' }],
+    defaultEnv: 'two_step',
   },
 ];
 

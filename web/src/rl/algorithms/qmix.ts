@@ -16,7 +16,7 @@
  */
 import type { NetworkInfo, Params } from '../agent';
 import { MLP, type Features } from '../nn';
-import type { TeamEnv } from '../team';
+import type { TeamWorld } from '../team';
 import { VDN } from './vdn';
 
 /** Units in the mixing network. */
@@ -35,16 +35,18 @@ export class Mixer {
     readonly nAgents: number,
     stateSize: number,
     rng: ConstructorParameters<typeof MLP>[1],
+    shift = SHIFT,
   ) {
     const n = nAgents * EMBED;
     this.hyper = new MLP([stateSize, 32, n + EMBED + EMBED + 1], rng);
+    // A smaller shift starts closer to the bend of the elu: less safe, but quicker to stop being a sum.
     // Start as VDN, Q_tot = sum of the Q_i, and learn from there: W1 = 1, w2 averages the units, and b1
     // keeps the elu on its straight side (b2 takes it back). Very negative z would let no gradient through.
     const bias = this.hyper.theta.subarray(this.hyper.layers[1].b);
     bias.fill(1, 0, n);
-    bias.fill(SHIFT, n, n + EMBED);
+    bias.fill(shift, n, n + EMBED);
     bias.fill(1 / EMBED, n + EMBED, n + 2 * EMBED);
-    bias[n + 2 * EMBED] = -SHIFT;
+    bias[n + 2 * EMBED] = -shift;
   }
 
   forward(qs: number[], state: Features): number {
@@ -88,10 +90,10 @@ export class QMIX extends VDN {
   readonly mixer: Mixer;
   readonly targetMixer: Mixer;
 
-  constructor(env: TeamEnv, params: Params, seed?: number) {
+  constructor(env: TeamWorld, params: Params, seed?: number) {
     super(env, params, seed);
-    this.mixer = new Mixer(env.nAgents, env.stateSize, this.rng);
-    this.targetMixer = new Mixer(env.nAgents, env.stateSize, this.rng);
+    this.mixer = new Mixer(env.nAgents, env.stateSize, this.rng, params.shift);
+    this.targetMixer = new Mixer(env.nAgents, env.stateSize, this.rng, params.shift);
     this.sync();
   }
 

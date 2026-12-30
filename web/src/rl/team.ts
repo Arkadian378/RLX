@@ -186,6 +186,15 @@ export interface TeamTransition {
 
 export const sum = (xs: ArrayLike<number>) => Array.from(xs).reduce((a, b) => a + b, 0);
 
+/** All that the agents need to know of their world: a grid (TeamEnv), or a table of payoffs (matrix.ts). */
+export interface TeamWorld {
+  readonly nAgents: number;
+  readonly nActions: number;
+  readonly obsSize: number;
+  readonly stateSize: number;
+  inputNames(): { obs: string[]; state: string[] };
+}
+
 /** Like Agent, for a whole team. Each agent acts on its own observation only. */
 export abstract class TeamAgent {
   readonly nAgents: number;
@@ -195,7 +204,7 @@ export abstract class TeamAgent {
   protected readonly inputs: { obs: string[]; state: string[] };
 
   constructor(
-    env: TeamEnv,
+    env: TeamWorld,
     readonly params: Params,
     seed?: number,
   ) {

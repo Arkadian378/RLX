@@ -20,7 +20,7 @@
 import { epsilonGreedy, type NetworkInfo, type Params } from '../agent';
 import { HIDDEN, MLP, ReplayBuffer, largest, type Features } from '../nn';
 import { argmaxRandom } from '../random';
-import { TEAM_ACTIONS, TeamAgent, sum, type TeamEnv, type TeamTransition } from '../team';
+import { TEAM_ACTIONS, TeamAgent, sum, type TeamTransition, type TeamWorld } from '../team';
 import { clip } from './dqn';
 
 const CAPACITY = 10_000;
@@ -32,11 +32,11 @@ export class VDN extends TeamAgent {
   readonly memory = new ReplayBuffer<TeamTransition>(CAPACITY);
   private updates = 0;
 
-  constructor(env: TeamEnv, params: Params, seed?: number) {
+  constructor(env: TeamWorld, params: Params, seed?: number) {
     super(env, params, seed);
     const sizes = [env.obsSize, ...HIDDEN, env.nActions];
-    this.nets = env.homes.map(() => new MLP(sizes, this.rng));
-    this.targets = env.homes.map(() => new MLP(sizes, this.rng));
+    this.nets = Array.from({ length: env.nAgents }, () => new MLP(sizes, this.rng));
+    this.targets = Array.from({ length: env.nAgents }, () => new MLP(sizes, this.rng));
     this.sync();
   }
 
@@ -76,7 +76,7 @@ export class VDN extends TeamAgent {
       const qs = this.nets.map((net, i) => (now.home[i] ? 0 : net.forward(now.obs[i])[actions[i]]));
       const error = this.mix(qs, now.state, false) - y;
 
-      this.mixBackward(clip(error, 1) / batch).forEach((d, i) => {
+      this.mixBackward(clip(error, this.params.clip ?? 1) / batch).forEach((d, i) => {
         if (now.home[i]) return;
         const dQ = new Float64Array(this.nActions);
         dQ[actions[i]] = d;
@@ -87,6 +87,15 @@ export class VDN extends TeamAgent {
     this.stepMixer();
 
     if (++this.updates % Math.round(this.params.targetEvery) === 0) this.sync();
+  }
+
+  /** Q_tot of a joint action. */
+  qTot(obs: Features[], state: Features, actions: readonly number[]): number {
+    return this.mix(
+      obs.map((o, i) => this.qOf(i, o)[actions[i]]),
+      state,
+      false,
+    );
   }
 
   qOf(i: number, obs: Features): Float64Array {

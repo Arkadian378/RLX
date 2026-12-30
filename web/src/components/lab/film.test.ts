@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { Film } from './film';
+import { Film, type Frame } from './film';
 
 describe('the film of a training', () => {
-  const film = new Film();
+  const film = new Film<Frame>();
   for (let n = 0; n <= 1_000_000; n++) film.record(n, () => ({ stills: [], trails: [], weights: [] }));
 
   it('has every one of the first episodes, and few frames in all', () => {

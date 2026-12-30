@@ -10,7 +10,9 @@
  */
 import { getPreset } from '@/rl/envs';
 import { TILES } from '@/rl/grid';
-import { defaultParams, getAlgorithm, type AlgorithmInfo } from '@/rl/registry';
+import { CONTROL_PRESETS } from '@/rl/control';
+import { controlParams, defaultParams, getAlgorithm, type AlgorithmInfo } from '@/rl/registry';
+import type { ControlEngine } from './control-engine';
 import type { LabEngine, WorldConfig } from './engine';
 import type { ViewOptions } from './view';
 
@@ -22,6 +24,8 @@ export interface Shared {
   versusParams: Record<string, number>;
   worldId?: string;
   world?: WorldConfig;
+  /** A continuous world, instead of a grid. */
+  controlId?: string;
   seed: number;
   train: number;
   dim?: ViewOptions['dim'];
@@ -42,7 +46,7 @@ export function encode(s: Shared): string {
   const params = (id: string | undefined, values: Record<string, number>, prefix: string) => {
     const info = id && getAlgorithm(id);
     if (!info) return;
-    const defaults = defaultParams(info);
+    const defaults = s.controlId ? controlParams(info, s.controlId) : defaultParams(info);
     for (const [k, v] of Object.entries(values)) if (short(v) !== short(defaults[k])) q.set(prefix + k, short(v));
   };
   if (s.algo) q.set('a', s.algo);
@@ -52,7 +56,7 @@ export function encode(s: Shared): string {
     q.set('r', [step, goal, hole, cliff].map(short).join('_'));
     q.set('slip', short(s.world.slip));
     q.set('limit', String(s.world.maxSteps));
-  } else if (s.worldId) q.set('w', s.worldId);
+  } else if (s.controlId ?? s.worldId) q.set('w', (s.controlId ?? s.worldId)!);
   params(s.algo, s.params, '');
   if (s.versus) q.set('vs', s.versus);
   params(s.versus, s.versusParams, 'vs.');
@@ -82,6 +86,7 @@ export function decode(hash: string): Shared | null {
     params: numbers(q, ''),
     versusParams: numbers(q, 'vs.'),
     worldId: !world && w && getPreset(w) ? w : undefined,
+    controlId: CONTROL_PRESETS.find((p) => p.id === w)?.id,
     world,
     seed: whole('seed', 1e9),
     train: whole('train', MAX_TRAIN),
@@ -124,19 +129,21 @@ function worldIn(q: URLSearchParams): WorldConfig | undefined {
 }
 
 /** What a link to the lab as it is now has to say. */
-export function snapshot(engine: LabEngine, view: ViewOptions): Shared {
-  const main = engine.panes[engine.panes.length - 1];
+export function snapshot(engine: LabEngine | ControlEngine, view?: ViewOptions): Shared {
+  const { main } = engine;
   const rival = engine.panes.length === 2 ? engine.panes[0] : null;
+  const grid = 'world' in engine ? engine : null;
   return {
     algo: main.info.id,
     versus: rival?.info.id,
     params: main.params,
     versusParams: rival?.params ?? {},
-    worldId: engine.worldId,
-    world: engine.worldId === 'custom' ? engine.world : undefined,
+    worldId: grid?.worldId,
+    world: grid?.worldId === 'custom' ? grid.world : undefined,
+    controlId: grid ? undefined : engine.worldId,
     seed: engine.seed,
     train: main.trainer.count,
-    dim: view.dim,
-    layer: view.layer,
+    dim: view?.dim,
+    layer: view?.layer,
   };
 }

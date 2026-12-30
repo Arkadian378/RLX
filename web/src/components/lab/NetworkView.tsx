@@ -12,12 +12,12 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import { Bloom, EffectComposer } from '@react-three/postprocessing';
 import type { NetworkInfo } from '@/rl/agent';
-import { MLP } from '@/rl/nn';
+import { MLP, type Input } from '@/rl/nn';
 import { Rng } from '@/rl/random';
 import { GROUND } from '@/components/scene/look';
 import { C, css, light, mix, ramp, type RGB } from './colors';
 import { Constellation, type Shape } from './constellation';
-import type { LabEngine } from './engine';
+import type { Insight, WorldMap } from './insight';
 import { Segmented } from './ui';
 
 /** Frames between two looks at which weights are the strongest. */
@@ -76,7 +76,7 @@ const edgeFragment = /* glsl */ `
 `;
 
 interface Props {
-  engine: LabEngine;
+  engine: Insight;
   /** Which pane. */
   index: number;
 }
@@ -285,7 +285,7 @@ function Graph({ engine, index, network, info, shape, unit, onUnit, names }: Gra
     }
     graph.step(theta, shape);
 
-    const x = engine.inputOf(index, info, engine.attention(index));
+    const x = engine.thought(index, info);
     copy.forward(x);
     const on = activations(copy, x);
 
@@ -359,9 +359,10 @@ function Graph({ engine, index, network, info, shape, unit, onUnit, names }: Gra
 }
 
 /** How much every unit is on, each layer against its own strongest: in [-1, 1], negative only for outputs. */
-function activations(net: MLP, x: ReturnType<LabEngine['inputOf']>): Float32Array {
+function activations(net: MLP, x: Input): Float32Array {
   const on = new Float32Array(net.sizes.reduce((a, b) => a + b, 0));
-  for (const i of x) on[i] = 1;
+  if (x instanceof Float64Array) x.forEach((v, i) => (on[i] = Math.max(-1, Math.min(1, v))));
+  else for (const i of x) on[i] = 1;
   let at = net.sizes[0];
   net.units.forEach((y, l) => {
     const output = l === net.units.length - 1;
@@ -377,51 +378,48 @@ function activations(net: MLP, x: ReturnType<LabEngine['inputOf']>): Float32Arra
 }
 
 /** The unit pointed at: its name, and a map of the world as it sees it. */
-function Inspector({ engine, index, network, info, unit }: { engine: LabEngine; index: number; network: number; info: NetworkInfo; unit: number | null }) {
+function Inspector({ engine, index, network, info, unit }: { engine: Insight; index: number; network: number; info: NetworkInfo; unit: number | null }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const memory = useRef<HTMLCanvasElement>(null);
   const copy = useCopy(info);
   const [, setTick] = useState(0);
-  const { env, trainer } = engine.panes[index];
   // With nothing pointed at, follow the first output.
   const shown = unit ?? info.net.sizes.slice(0, -1).reduce((a, b) => a + b, 0);
   const { layer, k, name } = nameOf(info, shown);
-  const buffer = 'memory' in trainer.agent ? trainer.agent.memory : null;
+  const buffer = engine.memories(index);
+  const { axes } = engine.map(index, info);
 
   useEffect(() => {
     const draw = () => {
       if (!canvas.current) return;
       copy.theta.set(engine.weights(index, network));
-      const cells = engine.attention(index);
-      const me = typeof info.of === 'number' ? info.of : engine.eyes;
-      const responses = Array.from({ length: env.nStates }, (_, s) => {
-        const x = engine.inputOf(index, info, engine.team ? cells.map((c, j) => (j === me ? s : c)) : [s]);
+      const map = engine.map(index, info);
+      const responses = Array.from({ length: map.rows * map.cols }, (_, s) => {
+        const x = map.input(s);
+        if (!x) return null;
+        if (layer === 0) return x instanceof Float64Array ? x[k] : x.includes(k) ? 1 : 0;
         copy.forward(x);
-        return layer === 0 ? (x.includes(k) ? 1 : 0) : copy.units[layer - 1][k];
+        return copy.units[layer - 1][k];
       });
-      paint(canvas.current, env, responses, cells[me] ?? cells[0]);
-      if (memory.current && buffer) {
-        const visits = new Array<number>(env.nStates).fill(0);
-        for (const t of buffer.all) if ('state' in t) visits[t.state]++;
-        // On a log scale: the cells near the start hold most of the memories.
-        paint(memory.current, env, visits.map((n) => Math.log1p(n)), null, buffer.drawn.flatMap((t) => ('state' in t ? [t.state] : [])));
-      }
+      paint(canvas.current, map, responses, map.here);
+      const kept = memory.current && engine.memories(index);
+      // On a log scale: the places near the start hold most of the memories.
+      if (kept) paint(memory.current!, map, kept.counts.map((n, s) => (map.input(s) ? Math.log1p(n) : null)), null, kept.drawn);
       setTick((t) => t + 1);
     };
     draw();
     const timer = setInterval(draw, 200);
     return () => clearInterval(timer);
-  }, [engine, index, network, info, layer, k, env, copy, buffer]);
+  }, [engine, index, network, info, layer, k, copy]);
 
-  const single = !engine.team && buffer;
   return (
     <aside className="grid content-start gap-4 text-xs text-steel sm:grid-cols-2 xl:grid-cols-1">
       <div className="rounded-lg border border-line bg-ink/60 p-3">
         <p className="font-mono text-[13px] text-frost">{name}</p>
         <canvas ref={canvas} className="my-2.5 block w-full" />
-        <p className="leading-relaxed">{unit === null ? 'Point at a unit: the map shows in which cells it switches on.' : 'Where in the world this unit is on. The ring is where the agent is.'}</p>
+        <p className="leading-relaxed">{unit === null ? 'Point at a unit: the map shows where it switches on.' : 'Where in the world this unit is on. The ring is where the agent is.'}{axes && ` Across: ${axes[0]}. Up: ${axes[1]}.`}</p>
       </div>
-      {single && (
+      {buffer && (
         <div className="rounded-lg border border-line bg-ink/60 p-3">
           <p className="font-mono text-[13px] text-frost">
             replay buffer{' '}
@@ -440,43 +438,43 @@ function Inspector({ engine, index, network, info, unit }: { engine: LabEngine; 
   );
 }
 
-/** A small map of the world coloured by a number per cell. */
-function paint(canvas: HTMLCanvasElement, env: LabEngine['panes'][number]['env'], values: number[], here: number | null, dots: number[] = []) {
-  const { rows, cols } = env;
+/** A small map of the world coloured by a number per place. */
+function paint(canvas: HTMLCanvasElement, { rows, cols, axes }: WorldMap, values: (number | null)[], here: number | null, dots: number[] = []) {
   const cell = Math.floor((2 * 224) / Math.max(cols, rows));
   if (canvas.width !== cell * cols || canvas.height !== cell * rows) [canvas.width, canvas.height] = [cell * cols, cell * rows];
   const g = canvas.getContext('2d')!;
   g.clearRect(0, 0, canvas.width, canvas.height);
-  const live = values.filter((_, s) => env.tile(s) !== '#');
-  const lo = Math.min(0, ...live);
-  const hi = Math.max(0, ...live);
+  const lo = Math.min(0, ...values.map((v) => v ?? 0));
+  const hi = Math.max(0, ...values.map((v) => v ?? 0));
   const middle = (s: number) => {
-    const [r, c] = env.toCell(s);
-    return [(c + 0.5) * cell, (r + 0.5) * cell] as const;
+    const r = Math.floor(s / cols);
+    // Rows of a grid go down; an axis with a name goes up.
+    return [((s % cols) + 0.5) * cell, ((axes ? rows - 1 - r : r) + 0.5) * cell] as const;
   };
+  const gap = Math.min(3, cell * 0.08);
   values.forEach((v, s) => {
-    if (env.tile(s) === '#') return;
+    if (v === null) return;
     const [x, y] = middle(s);
     const t = v < 0 ? v / (lo || 1) : v / (hi || 1);
     g.fillStyle = css(v < 0 ? mix(C.tile, C.ice, t * 0.85) : v === 0 ? C.tile : ramp(t));
     g.beginPath();
-    g.roundRect(x - cell / 2 + 1.5, y - cell / 2 + 1.5, cell - 3, cell - 3, cell * 0.12);
+    g.roundRect(x - cell / 2 + gap / 2, y - cell / 2 + gap / 2, cell - gap, cell - gap, cell * 0.12);
     g.fill();
   });
+  const spread = (seed: number) => ((Math.sin(seed * 91.7) * 43758.5) % 1) * 0.32 * cell;
   dots.forEach((s, i) => {
     const [x, y] = middle(s);
-    const spread = (seed: number) => (((Math.sin(seed * 91.7) * 43758.5) % 1) - 0) * 0.32 * cell;
     g.fillStyle = css(C.gold);
     g.beginPath();
     g.arc(x + spread(i + 1), y + spread(i + 101), Math.max(2.5, cell * 0.06), 0, 7);
     g.fill();
   });
-  if (here !== null && here !== undefined) {
+  if (here !== null) {
     const [x, y] = middle(here);
     g.strokeStyle = css(C.frost);
-    g.lineWidth = Math.max(2, cell * 0.06);
+    g.lineWidth = Math.max(2.5, cell * 0.06);
     g.beginPath();
-    g.arc(x, y, cell * 0.26, 0, 7);
+    g.arc(x, y, Math.max(8, cell * 0.26), 0, 7);
     g.stroke();
   }
 }

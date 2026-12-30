@@ -5,11 +5,11 @@
  * time, then watch what came out of it.
  */
 import { Dices, Eye, FastForward, Gamepad2, Pause, Play, RotateCcw, SkipForward, StepForward, Swords, Users } from 'lucide-react';
-import { SPEEDS, type LabEngine } from './engine';
+import { SPEEDS, type Player } from './player';
 import Timeline from './Timeline';
 import { Btn } from './ui';
 
-export default function Transport({ engine }: { engine: LabEngine }) {
+export default function Transport({ engine }: { engine: Player }) {
   const main = engine.panes[engine.panes.length - 1];
   const { planning } = main.trainer;
   const waiting = engine.notReady;
@@ -59,10 +59,10 @@ export default function Transport({ engine }: { engine: LabEngine }) {
         <Btn onClick={() => engine.watch()} disabled={!!waiting} icon={<Eye size={14} />} title={waiting ?? 'One episode with exploration off'}>
           Watch it
         </Btn>
-        <Btn onClick={() => engine.crowd()} disabled={!!waiting} icon={<Users size={14} />} title={waiting ?? 'A hundred greedy episodes at once'}>
-          {engine.team ? 'Send 100 teams' : 'Send 100 agents'}
+        <Btn onClick={() => engine.crowd()} disabled={!!waiting} icon={<Users size={14} />} title={waiting ?? 'Many greedy episodes at once'}>
+          {engine.crowdLabel}
         </Btn>
-        {!engine.team && (
+        {engine.canPlay && (
           <>
             <Btn onClick={() => (engine.play && !engine.play.rival ? engine.stopPlay() : engine.startPlay())} active={!!engine.play && !engine.play.rival} icon={<Gamepad2 size={14} />}>
               {engine.play && !engine.play.rival ? 'Stop playing' : 'Play it yourself'}
@@ -72,7 +72,7 @@ export default function Transport({ engine }: { engine: LabEngine }) {
               disabled={!!waiting && !engine.play?.rival}
               active={!!engine.play?.rival}
               icon={<Swords size={14} />}
-              title={waiting ?? 'Same world, same luck, one move each. What it knows stays hidden until the end'}
+              title={waiting ?? 'Same world, same luck. What it knows stays hidden until the end'}
             >
               {engine.play?.rival ? 'Give up' : 'Challenge it'}
             </Btn>

@@ -1,14 +1,11 @@
 /**
- * The lab engine: everything that changes while an agent learns, outside React.
- *
- * It owns one or two panes (an agent each, on the same world), advances
- * training a little every animation frame, and plays back episodes for
- * "watch" and "crowd". The 2D and 3D views read it directly on every frame;
- * React components subscribe to `version`, which moves at most ~20 times a
- * second, so the page re-renders only as often as text and charts need.
+ * The engine of the grid lab: everything that changes while agents learn on a
+ * board, outside React. Training and the time machine are in player.ts; here are
+ * the world and its editing, the episodes played back for "watch" and "crowd",
+ * the visitor's own game, and what the views need to paint.
  */
 import type { NetworkInfo, Params } from '@/rl/agent';
-import type { Features } from '@/rl/nn';
+import type { Input } from '@/rl/nn';
 import { MCTS, type TreeNode } from '@/rl/algorithms/mcts';
 import { ENV_PRESETS, getPreset } from '@/rl/envs';
 import { ACTIONS, GridEnv, type GridConfig, type GridRewards, type Tile } from '@/rl/grid';
@@ -16,6 +13,8 @@ import { defaultParams, getAlgorithm, makeAgent, makeTeamAgent, type AlgorithmIn
 import { TEAM_ACTIONS, TeamEnv, TeamTrainer, look } from '@/rl/team';
 import { Trainer, type Rollout } from '@/rl/trainer';
 import { paramsFor, type Shared } from './share';
+import type { Insight, Memories, WorldMap } from './insight';
+import { Player } from './player';
 import { Film, beliefsIn, still, type Frame } from './film';
 
 export const CROWD = 100;
@@ -25,23 +24,6 @@ const CROWD_STEP_MS = 90;
 const GLIDE_MS = 110;
 /** How long the networks stay on each step when they go over the last episode. */
 const THINK_MS = 420;
-const NOTIFY_MS = 50;
-/** How long the film of a whole training lasts when it is played back. */
-const REPLAY_MS = 9000;
-/** Training time allowed in one frame, whatever the speed: networks are slower than tables. */
-const FRAME_MS = 10;
-/** The same for "+100 episodes, fast": there the visitor is waiting for the result, not watching. */
-const FAST_FRAME_MS = 30;
-
-/** Training speeds: what one notch of the speed slider means. */
-export const SPEEDS = [
-  { label: 'step by step', online: 3, planning: 1.5 }, // per second
-  { label: 'slow', online: 12, planning: 4 },
-  { label: 'normal', online: 60, planning: 12 },
-  { label: 'fast', online: 1500, planning: 60 },
-  { label: 'max', online: Infinity, planning: Infinity },
-] as const;
-
 export interface WorldConfig {
   layout: string[];
   rewards: GridRewards;
@@ -60,7 +42,7 @@ export interface Pane {
   /** Greedy episodes being played back (one for "watch", a hundred for "crowd"); a team has one entry per agent in each. */
   playback: Rollout[] | null;
   /** What it believed along the way. */
-  film: Film;
+  film: Film<Frame>;
 }
 
 export type Playback = { kind: 'watch' | 'crowd'; start: number; stepMs: number } | null;
@@ -118,68 +100,30 @@ export function worldFromPreset(id: string): WorldConfig {
   };
 }
 
-export class LabEngine {
+export class LabEngine extends Player<Pane> implements Insight {
   world: WorldConfig;
   /** Preset the world came from, or 'custom' once edited. */
   worldId: string;
-  panes: Pane[] = [];
-  seed = 0;
-
-  running = false;
-  speed = 2;
   playback: Playback = null;
   /** In a team, whose beliefs the tiles show. */
   eyes = 0;
-  /** The frame of the main pane's film on screen; null for now, live. */
-  rewind: number | null = null;
-  private replayStart: number | null = null;
   /** Manual control: the visitor is the agent. */
   play: Play | null = null;
   /** Challenges won by the visitor, won by the agent, and drawn, on this world. */
   tally = { you: 0, agent: 0, draw: 0 };
 
-  version = 0;
-  private listeners = new Set<() => void>();
-  private raf = 0;
-  private lastFrame = 0;
-  private carry = 0;
-  private lastNotify = 0;
-  /** Episodes each pane has to reach before training stops by itself ("+100 episodes"). */
-  private target: number[] | null = null;
   /** Edit the world under the agents, instead of starting them again. */
   keepLearning = true;
   /** Several agents in the world instead of one: decided by the algorithms, which are all of the same kind. */
   readonly team: boolean;
 
   constructor(worldId: string, algoIds: string[], seed = 0) {
+    super();
     this.team = algoIds.some((id) => getAlgorithm(id)?.kind === 'team');
     this.worldId = worldId;
     this.world = worldFromPreset(worldId);
     this.seed = seed;
     for (const id of algoIds) this.panes.push(this.makePane(id));
-  }
-
-  // ------------------------------------------------------------ subscriptions
-  subscribe = (fn: () => void) => {
-    this.listeners.add(fn);
-    return () => {
-      this.listeners.delete(fn);
-    };
-  };
-  getVersion = () => this.version;
-
-  /** Tell React something changed: now, or within NOTIFY_MS when it changes every frame. */
-  notify(now = performance.now(), force = true) {
-    if (!force && now - this.lastNotify < NOTIFY_MS) return;
-    this.lastNotify = now;
-    this.version++;
-    for (const fn of this.listeners) fn();
-  }
-
-  dispose() {
-    cancelAnimationFrame(this.raf);
-    this.raf = 0; // React may mount the same engine again
-    this.listeners.clear();
   }
 
   // ------------------------------------------------------------ building
@@ -202,6 +146,29 @@ export class LabEngine {
     return this.filmed({ info, params: agent.params, env, trainer: new Trainer(env, agent, this.seed), playback: null, film: new Film() });
   }
 
+  get crowdLabel(): string {
+    return this.team ? 'Send 100 teams' : 'Send 100 agents';
+  }
+
+  get canPlay(): boolean {
+    return !this.team;
+  }
+
+  protected again(pane: Pane): Pane {
+    return this.makePane(pane.info.id, pane.params);
+  }
+
+  protected live() {
+    super.live();
+    this.playback = null;
+    this.play = null;
+  }
+
+  protected show(now: number): boolean {
+    const playing = this.advancePlay(now);
+    return playing || this.playbackActive(now);
+  }
+
   /** Record what the agents of a pane believe, from before the first episode on. */
   private filmed(pane: Pane): Pane {
     const { trainer, film } = pane;
@@ -215,24 +182,12 @@ export class LabEngine {
     return pane;
   }
 
-  /** Start every pane from scratch, keeping algorithms and parameters. */
-  reset() {
-    this.pause();
-    this.live();
-    this.play = null;
-    this.panes = this.panes.map((p) => this.makePane(p.info.id, p.params));
-    this.notify();
-  }
-
-  /** Another run of the same experiment: other luck, other initial weights. */
-  setSeed(seed: number) {
-    this.seed = seed;
-    this.reset();
-  }
-
   /** Set the lab up as a link says. `fixed` is the algorithm of the page, which a link cannot change. */
   apply(link: Shared, fixed?: string) {
-    const belongs = (id: string | undefined) => (id && (getAlgorithm(id)?.kind === 'team') === this.team ? id : undefined);
+    const belongs = (id: string | undefined) => {
+      const kind = id && getAlgorithm(id)?.kind;
+      return kind && (kind === 'team') === this.team && kind !== 'control' && kind !== 'bandit' ? id : undefined;
+    };
     const main = fixed ?? belongs(link.algo) ?? this.panes[this.panes.length - 1].info.id;
     const versus = belongs(link.versus);
     const before = { world: this.world, worldId: this.worldId };
@@ -240,7 +195,6 @@ export class LabEngine {
     else if (link.worldId) [this.world, this.worldId] = [worldFromPreset(link.worldId), link.worldId];
     this.pause();
     this.live();
-    this.play = null;
     this.eyes = 0;
     this.seed = link.seed;
     const build = () => {
@@ -265,12 +219,6 @@ export class LabEngine {
     this.notify();
   }
 
-  /** Change a hyperparameter. It takes effect on the next update, even mid-training. */
-  setParam(index: number, key: string, value: number) {
-    this.panes[index].params[key] = value;
-    this.notify();
-  }
-
   setComparing(on: boolean) {
     const main = this.panes[this.panes.length - 1].info.id;
     const rivalId = !this.team ? 'random' : main === 'independent_learners' ? 'value_decomposition' : 'independent_learners';
@@ -286,7 +234,6 @@ export class LabEngine {
     this.eyes = 0;
     this.worldId = worldId;
     this.world = worldFromPreset(worldId);
-    this.play = null;
     this.reset();
   }
 
@@ -304,8 +251,7 @@ export class LabEngine {
     this.play = null;
     this.tally = { you: 0, agent: 0, draw: 0 };
     if (!this.keepLearning || !sameSize || change.maxSteps !== undefined || this.team) return this.reset();
-    this.playback = null;
-    this.rewind = this.replayStart = null;
+    this.live();
     for (const { env, trainer } of this.panes) {
       env.become(this.world);
       trainer.converged = false; // a planner has something to compute again
@@ -370,170 +316,7 @@ export class LabEngine {
     this.editWorld({ layout });
   }
 
-  // ------------------------------------------------------------ training
-  get trained(): boolean {
-    return this.panes.every((p) => p.trainer.count > 0);
-  }
-
-  get allDone(): boolean {
-    return this.panes.every((p) => p.trainer.done);
-  }
-
-  start() {
-    if (this.allDone) return;
-    this.target = null;
-    this.running = true;
-    this.live();
-    this.play = null;
-    this.wake();
-    this.notify();
-  }
-
-  pause() {
-    this.running = false;
-    this.target = null;
-    this.notify();
-  }
-
-  toggle() {
-    if (this.running) this.pause();
-    else this.start();
-  }
-
-  setSpeed(i: number) {
-    this.speed = i;
-    this.carry = 0;
-    this.notify();
-  }
-
-  /** One step of every pane (one move, or one sweep), whatever the speed. */
-  stepOnce() {
-    this.pause();
-    this.live();
-    for (const p of this.panes) p.trainer.step();
-    this.notify();
-  }
-
-  /** Finish the episode in progress (or one planning step) on every pane. */
-  episodeOnce() {
-    this.pause();
-    this.live();
-    for (const p of this.panes) p.trainer.runEpisodes(1);
-    this.notify();
-  }
-
-  /** Train `n` more episodes as fast as possible, a little every frame so the page stays alive. */
-  trainEpisodes(n: number) {
-    const target = this.panes.map((p) => p.trainer.count + n);
-    this.start();
-    this.target = target;
-  }
-
-  private wake() {
-    if (this.raf) return;
-    this.lastFrame = performance.now();
-    this.raf = requestAnimationFrame(this.frame);
-  }
-
-  private frame = (now: number) => {
-    this.raf = 0;
-    const dt = Math.min(now - this.lastFrame, 100);
-    this.lastFrame = now;
-
-    if (this.running) this.advance(dt);
-    if (this.replayStart !== null) this.advanceReplay(now);
-    const playing = this.advancePlay(now);
-    const animating = this.running || playing || this.replayStart !== null || this.playbackActive(now);
-    this.notify(now, false);
-    if (animating) this.wake();
-    else this.notify();
-  };
-
-  private advance(dt: number) {
-    const { target } = this;
-    const planning = this.panes.some((p) => p.trainer.planning);
-    const rate = target ? Infinity : planning ? SPEEDS[this.speed].planning : SPEEDS[this.speed].online;
-    if (rate === Infinity) {
-      // Max speed: share a fixed budget of the frame between the panes.
-      const budget = target ? FAST_FRAME_MS : FRAME_MS;
-      const missing = this.panes.map((p, i) => (target ? Math.max(0, target[i] - p.trainer.count) : Infinity));
-      const busy = missing.filter((m) => m > 0).length;
-      this.panes.forEach((p, i) => missing[i] > 0 && p.trainer.runFor(budget / busy, missing[i]));
-      if (target && this.panes.every((p, i) => p.trainer.count >= target[i] || p.trainer.done)) this.pause();
-    } else {
-      const end = performance.now() + FRAME_MS;
-      this.carry += (rate * dt) / 1000;
-      const steps = Math.floor(this.carry);
-      this.carry -= steps;
-      // When the steps do not fit in the frame, the rest is dropped: slower than asked, but the page never freezes.
-      for (let i = 0; i < steps && performance.now() < end; i++) for (const p of this.panes) p.trainer.step();
-    }
-    if (this.allDone) this.running = false;
-  }
-
-  /** Training slowly enough to follow the agent move by move. */
-  get stepping(): boolean {
-    return this.running && !this.target && SPEEDS[this.speed].online <= 60;
-  }
-
-  // ------------------------------------------------------------ the time machine
-  /** Frames recorded so far, for the main agent. */
-  get frames(): readonly Frame[] {
-    return this.panes[this.panes.length - 1].film.frames;
-  }
-
-  /** Back to the present, with nothing playing. */
-  private live() {
-    this.playback = null;
-    this.rewind = this.replayStart = null;
-  }
-
-  /** Show the agents as they were at a frame of the film; null to come back. */
-  rewindTo(frame: number | null) {
-    this.pause();
-    this.live();
-    this.play = null;
-    this.rewind = frame === null || frame >= this.frames.length - 1 ? null : Math.max(0, frame);
-    this.notify();
-  }
-
-  get replaying(): boolean {
-    return this.replayStart !== null;
-  }
-
-  /** Play the film of the training from where it is (or from the start). */
-  replay() {
-    const from = this.rewind ?? 0;
-    this.rewindTo(from);
-    this.replayStart = performance.now() - (REPLAY_MS * from) / Math.max(1, this.frames.length - 1);
-    this.wake();
-    this.notify();
-  }
-
-  private advanceReplay(now: number) {
-    const last = this.frames.length - 1;
-    const at = Math.floor(((now - this.replayStart!) / REPLAY_MS) * last);
-    if (at >= last) this.live();
-    else this.rewind = at;
-  }
-
-  /** The frame a pane shows while rewound: two agents are compared at the same episode. */
-  past(index: number): Frame | null {
-    return this.rewind === null ? null : this.panes[index].film.at(this.frames[this.rewind].count);
-  }
-
-  /** Episodes behind what is on screen. */
-  countShown(index: number): number {
-    return this.past(index)?.count ?? this.panes[index].trainer.count;
-  }
-
   // ------------------------------------------------------------ watch & crowd
-  /** Why the agents cannot be watched yet, or null. */
-  get notReady(): string | null {
-    if (!this.trained) return 'Train the agent first.';
-    return null;
-  }
-
   watch() {
     this.release('watch', 1, WATCH_STEP_MS);
   }
@@ -546,7 +329,6 @@ export class LabEngine {
     if (this.notReady) return;
     this.pause();
     this.live();
-    this.play = null;
     for (const p of this.panes) p.playback = Array.from({ length: n }, () => p.trainer.rollout(true)).flat();
     this.playback = { kind, start: performance.now(), stepMs };
     this.wake();
@@ -737,7 +519,7 @@ export class LabEngine {
    * The cells the networks are looking at: where the agents are while you can
    * follow them, otherwise a slow walk along the last episode.
    */
-  attention(index: number, now = performance.now()): number[] {
+  private attention(index: number, now = performance.now()): number[] {
     const { env, trainer } = this.panes[index];
     if (this.rewind === null && (this.stepping || this.playback?.kind === 'watch' || this.play)) {
       const seen = this.markers(index, now).filter((m) => !m.you);
@@ -752,11 +534,40 @@ export class LabEngine {
   }
 
   /** What a network is given when the agents are in `cells`. */
-  inputOf(index: number, { of }: NetworkInfo, cells: readonly number[]): Features {
+  private inputOf(index: number, { of }: NetworkInfo, cells: readonly number[]): Input {
     const { trainer } = this.panes[index];
     if (!(trainer instanceof TeamTrainer)) return trainer.agent.perceive(cells[0]);
     const view = look(trainer.env, cells);
     return of === 'state' ? view.state : view.obs[of ?? 0];
+  }
+
+  thought(index: number, info: NetworkInfo): Input {
+    return this.inputOf(index, info, this.attention(index));
+  }
+
+  /** For a team: this agent in each cell, the others where they are. */
+  map(index: number, info: NetworkInfo): WorldMap {
+    const { env } = this.panes[index];
+    const cells = this.attention(index);
+    const me = typeof info.of === 'number' ? info.of : this.team ? this.eyes : 0;
+    const input = (s: number) =>
+      env.tile(s) === '#'
+        ? null
+        : this.inputOf(
+            index,
+            info,
+            cells.map((c, j) => (j === me ? s : c)),
+          );
+    return { rows: env.rows, cols: env.cols, input, here: cells[me] ?? null };
+  }
+
+  memories(index: number): Memories | null {
+    const { env, trainer } = this.panes[index];
+    if (trainer instanceof TeamTrainer || !trainer.agent.memory) return null;
+    const { all, drawn, size, capacity } = trainer.agent.memory;
+    const counts = new Array<number>(env.nStates).fill(0);
+    for (const t of all) counts[t.state as number]++;
+    return { size, capacity, counts, drawn: drawn.map((t) => t.state as number) };
   }
 
   /** Whether the main agent keeps eligibility traces: then there is one more layer to look at. */

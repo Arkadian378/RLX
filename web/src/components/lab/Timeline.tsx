@@ -5,10 +5,10 @@
  * tiles, the arrows and the path go back to what the agent believed then.
  */
 import { Film, Radio, Square } from 'lucide-react';
-import type { LabEngine } from './engine';
+import type { Player } from './player';
 import { Btn } from './ui';
 
-export default function Timeline({ engine }: { engine: LabEngine }) {
+export default function Timeline({ engine }: { engine: Player }) {
   const { frames } = engine;
   const last = frames.length - 1;
   const at = engine.rewind ?? last;

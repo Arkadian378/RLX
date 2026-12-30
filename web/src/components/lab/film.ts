@@ -27,19 +27,19 @@ export interface Frame {
   weights: Float32Array[];
 }
 
-export class Film {
-  readonly frames: Frame[] = [];
+export class Film<F extends { count: number }> {
+  readonly frames: F[] = [];
   private next = 0;
 
   /** Called after every episode; `shoot` is only called when a frame is due. */
-  record(count: number, shoot: () => Omit<Frame, 'count'>): void {
+  record(count: number, shoot: () => Omit<F, 'count'>): void {
     if (count < this.next) return;
-    this.frames.push({ count, ...shoot() });
+    this.frames.push({ count, ...shoot() } as F);
     this.next = count < EVERY_EPISODE ? count + 1 : Math.ceil(count * GROWTH);
   }
 
   /** The last frame at or before `count`. */
-  at(count: number): Frame {
+  at(count: number): F {
     let lo = 0;
     let hi = this.frames.length - 1;
     while (lo < hi) {

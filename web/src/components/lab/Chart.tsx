@@ -6,7 +6,7 @@
  * heights can be compared directly.
  */
 import { Curve } from '@/rl/curve';
-import { css, fmt, type RGB } from './colors';
+import { C, css, fmt, type RGB } from './colors';
 
 export interface Series {
   label: string;
@@ -30,7 +30,15 @@ function movingAverage(points: Point[], window: number): Point[] {
   });
 }
 
-export default function Chart({ series, unit, title }: { series: Series[]; unit: string; title: string }) {
+interface Props {
+  series: Series[];
+  unit: string;
+  title: string;
+  /** An episode to mark with a vertical line: where the time machine is. */
+  cursor?: number | null;
+}
+
+export default function Chart({ series, unit, title, cursor = null }: Props) {
   const curves = series.map((s) => ({ ...s, points: (s.values instanceof Curve ? s.values : Curve.of(s.values)).points() }));
   const n = Math.max(1, ...series.map((s) => s.values.length));
   // A few hundred points per curve, however long the training: safe to spread.
@@ -85,6 +93,12 @@ export default function Chart({ series, unit, title }: { series: Series[]; unit:
               />
             </g>
           ) : null,
+        )}
+        {cursor !== null && (
+          <g>
+            <line x1={X(Math.max(0, cursor - 1))} x2={X(Math.max(0, cursor - 1))} y1={PAD.t} y2={H - PAD.b} stroke={css(C.frost, 0.8)} strokeWidth={1.5} />
+            <circle cx={X(Math.max(0, cursor - 1))} cy={PAD.t} r={3.5} fill={css(C.frost)} />
+          </g>
         )}
       </svg>
     </figure>

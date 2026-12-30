@@ -40,6 +40,8 @@ export abstract class TrainLoop {
   converged = false;
   /** Largest change in V of the last planning step. */
   delta = Infinity;
+  /** Called whenever an episode (or a planning step) ends. */
+  onEpisode: (() => void) | null = null;
 
   /** One unit of work. Returns true when an episode (or a planning step) ended. */
   abstract step(): boolean;
@@ -148,6 +150,7 @@ export class Trainer extends TrainLoop {
     this.lengths.push(this.current.length - 1);
     this.lastEpisode = this.current;
     this.inEpisode = false;
+    this.onEpisode?.();
     return true;
   }
 
@@ -170,6 +173,7 @@ export class Trainer extends TrainLoop {
         this.returns.push(this.returns.last ?? 0);
       }
     }
+    this.onEpisode?.();
     return true;
   }
 

@@ -246,6 +246,7 @@ export class TeamTrainer extends TrainLoop {
     this.lengths.push(env.t);
     this.lastEpisode = this.current;
     this.inEpisode = false;
+    this.onEpisode?.();
     return true;
   }
 

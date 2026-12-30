@@ -1,12 +1,13 @@
 'use client';
 
 /**
- * The player under the view: run, step and speed up the training, then watch
- * what came out of it.
+ * The player under the view: run, step and speed up the training, go back in
+ * time, then watch what came out of it.
  */
-import { Eye, FastForward, Gamepad2, Pause, Play, RotateCcw, SkipForward, StepForward, Users } from 'lucide-react';
+import { Dices, Eye, FastForward, Gamepad2, Pause, Play, RotateCcw, SkipForward, StepForward, Users } from 'lucide-react';
 import { fmt } from './colors';
 import { SPEEDS, type LabEngine } from './engine';
+import Timeline from './Timeline';
 import { Btn } from './ui';
 
 export default function Transport({ engine }: { engine: LabEngine }) {
@@ -33,6 +34,9 @@ export default function Transport({ engine }: { engine: LabEngine }) {
         <Btn onClick={() => engine.reset()} icon={<RotateCcw size={14} />} title="Forget everything and start again">
           Reset
         </Btn>
+        <Btn onClick={() => engine.setSeed(engine.seed + 1)} icon={<Dices size={14} />} title="Start again with other luck. The same seed always gives the same run">
+          Seed <span className="font-mono text-blush">{engine.seed}</span>
+        </Btn>
         <label className="flex min-w-44 flex-1 items-center gap-3 pl-2 font-mono text-xs">
           <span className="text-steel">speed</span>
           <input
@@ -49,6 +53,8 @@ export default function Transport({ engine }: { engine: LabEngine }) {
           <span className="w-24 shrink-0 text-blush">{SPEEDS[engine.speed].label}</span>
         </label>
       </div>
+
+      <Timeline engine={engine} />
 
       <div className="flex flex-wrap items-center gap-1.5 border-t border-line pt-3">
         <Btn onClick={() => engine.watch()} disabled={!!waiting} icon={<Eye size={14} />} title={waiting ?? 'One episode with exploration off'}>

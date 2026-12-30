@@ -187,7 +187,7 @@ export default function Lab({ algorithm, env, team }: LabProps) {
           {engine.panes.map((pane, i) => (
             <div key={`${i}-${pane.info.id}-${engine.nAgents}-${engine.world.layout.length}x${engine.world.layout[0].length}`} className="panel overflow-hidden">
               <PaneHud engine={engine} index={i} />
-              <div className="viewport bg-ink" data-live={engine.running || !!engine.playback}>
+              <div className="viewport bg-ink" data-live={engine.running || engine.replaying || !!engine.playback}>
                 <View
                   engine={engine}
                   index={i}
@@ -208,6 +208,7 @@ export default function Lab({ algorithm, env, team }: LabProps) {
           <Chart
             title={main.trainer.planning ? 'Greedy-policy return per step (mean of 10 rollouts)' : engine.team ? 'Team return per episode' : 'Return per episode'}
             unit={main.info.unit}
+            cursor={engine.rewind === null ? null : engine.countShown(engine.panes.length - 1)}
             series={engine.panes.map((p, i) => ({
               label: p.info.name,
               color: accentOf(p.info.id, i < engine.panes.length - 1),
@@ -232,6 +233,8 @@ function PaneHud({ engine, index }: { engine: LabEngine; index: number }) {
   let status = tr.count === 0 ? 'untrained' : engine.running ? 'learning' : 'paused';
   if (tr.planning && tr.converged) status = 'converged';
   else if (tr.planning && tr.done) status = 'step limit';
+  const shown = engine.countShown(index);
+  if (engine.rewind !== null) status = 'back in time';
   if (engine.playback?.kind === 'watch') status = 'greedy episode';
   if (engine.play && index === engine.panes.length - 1) status = 'you are playing';
 
@@ -255,8 +258,8 @@ function PaneHud({ engine, index }: { engine: LabEngine; index: number }) {
       ) : (
         <div className="flex gap-4 font-mono text-xs text-steel">
           <span>
-            <span className="text-frost">{tr.count}</span> {pane.info.unit}
-            {tr.count === 1 ? '' : 's'}
+            <span className="text-frost">{shown.toLocaleString('en')}</span> {pane.info.unit}
+            {shown === 1 ? '' : 's'}
           </span>
           {tr.planning && tr.count > 0 && (
             <span>

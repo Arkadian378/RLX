@@ -119,6 +119,7 @@ function World({ engine, index, options, accent, brush, onHover }: Props) {
     const agent = engine.beliefs(index);
     const crowd = engine.playback?.kind === 'crowd';
     const showValues = options.layer !== 'plain' && !crowd && !brush;
+    const trained = engine.countShown(index) > 0;
     const V = agent.values();
     const live = (s: number) => !'#GH'.includes(env.tile(s));
     const vs = valueScale(V, live);
@@ -146,13 +147,13 @@ function World({ engine, index, options, accent, brush, onHover }: Props) {
         top = C.ink;
       } else if (t === 'G') {
         // A team's homes can be behind other tiles: lift them to the top, or the agents that arrive disappear.
-        target = engine.team && showValues && pane.trainer.count > 0 ? BASE + RISE : BASE;
+        target = engine.team && showValues && trained ? BASE + RISE : BASE;
         top = [96, 78, 44];
       } else if (t === 'C') {
         target = 0.05;
         side = [22, 34, 44];
         top = [44, 78, 98];
-      } else if (showValues && pane.trainer.count > 0) {
+      } else if (showValues && trained) {
         target = BASE + RISE * vs.height(V[s]);
         top = vs.color(V[s]);
         side = [top[0] * 0.45, top[1] * 0.45, top[2] * 0.45];
@@ -172,7 +173,7 @@ function World({ engine, index, options, accent, brush, onHover }: Props) {
       // Arrows on the greedy actions.
       const p = pi[s];
       const best = Math.max(...p);
-      const show = options.arrows && showValues && live(s) && pane.trainer.count > 0 && pane.info.id !== 'random' && best > Math.min(...p) + 1e-9;
+      const show = options.arrows && showValues && live(s) && trained && pane.info.id !== 'random' && best > Math.min(...p) + 1e-9;
       for (let a = 0; a < 4; a++) {
         const [dr, dc] = MOVES[a];
         const on = show && p[a] >= best - 1e-9;
@@ -238,7 +239,7 @@ function World({ engine, index, options, accent, brush, onHover }: Props) {
       trail.geometry.setDrawRange(0, n);
     });
 
-    if (moving || engine.running || engine.playback) invalidate();
+    if (moving || engine.running || engine.playback || engine.replaying) invalidate();
   });
 
   const pick = (e: ThreeEvent<PointerEvent>) => {

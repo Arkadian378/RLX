@@ -13,11 +13,14 @@ import { ACTIONS, GridEnv, type GridRewards, type Tile } from '@/rl/grid';
 import { defaultParams, getAlgorithm, makeAgent, makeTeamAgent, type AlgorithmInfo } from '@/rl/registry';
 import { TEAM_ACTIONS, TeamEnv, TeamTrainer, look } from '@/rl/team';
 import { Trainer, type Rollout } from '@/rl/trainer';
+import { Film, beliefsIn, still, type Frame } from './film';
 
 export const CROWD = 100;
 const WATCH_STEP_MS = 140;
 const CROWD_STEP_MS = 90;
 const NOTIFY_MS = 50;
+/** How long the film of a whole training lasts when it is played back. */
+const REPLAY_MS = 9000;
 /** Training time allowed in one frame, whatever the speed: networks are slower than tables. */
 const FRAME_MS = 10;
 /** The same for "+100 episodes, fast": there the visitor is waiting for the result, not watching. */
@@ -47,6 +50,8 @@ export interface Pane {
   trainer: Trainer | TeamTrainer;
   /** Greedy episodes being played back (one for "watch", a hundred for "crowd"); a team has one entry per agent in each. */
   playback: Rollout[] | null;
+  /** What it believed along the way. */
+  film: Film;
 }
 
 export type Playback = { kind: 'watch' | 'crowd'; start: number; stepMs: number } | null;
@@ -91,6 +96,9 @@ export class LabEngine {
   playback: Playback = null;
   /** In a team, whose beliefs the tiles show. */
   eyes = 0;
+  /** The frame of the main pane's film on screen; null for now, live. */
+  rewind: number | null = null;
+  private replayStart: number | null = null;
   /** Manual control: the visitor is the agent. */
   play: { env: GridEnv; state: number; ret: number; done: boolean; trail: number[] } | null = null;
 
@@ -149,24 +157,42 @@ export class LabEngine {
       const { layout, rewards, maxSteps } = this.world;
       const teamEnv = new TeamEnv({ layout, rewards, maxSteps, name: this.worldId });
       const agent = makeTeamAgent(algoId, teamEnv, p, this.seed);
-      return { info, params: agent.params, env: teamEnv.grid, trainer: new TeamTrainer(teamEnv, agent), playback: null };
+      return this.filmed({ info, params: agent.params, env: teamEnv.grid, trainer: new TeamTrainer(teamEnv, agent), playback: null, film: new Film() });
     }
     const env = this.makeEnv(this.seed);
     const agent = makeAgent(algoId, env, p, this.seed);
-    return { info, params: agent.params, env, trainer: new Trainer(env, agent, this.seed), playback: null };
+    return this.filmed({ info, params: agent.params, env, trainer: new Trainer(env, agent, this.seed), playback: null, film: new Film() });
+  }
+
+  /** Record what the agents of a pane believe, from before the first episode on. */
+  private filmed(pane: Pane): Pane {
+    const { trainer, film } = pane;
+    const shoot = () => ({
+      stills: Array.from({ length: trainer instanceof TeamTrainer ? trainer.env.nAgents : 1 }, (_, i) => still(this.beliefsNow(pane, i))),
+      trails: trainer instanceof TeamTrainer ? trainer.lastEpisode : [trainer.lastEpisode],
+    });
+    trainer.onEpisode = () => film.record(trainer.count, shoot);
+    trainer.onEpisode();
+    return pane;
   }
 
   /** Start every pane from scratch, keeping algorithms and parameters. */
   reset() {
     this.pause();
-    this.playback = null;
+    this.live();
     this.panes = this.panes.map((p) => this.makePane(p.info.id, p.params));
     this.notify();
   }
 
+  /** Another run of the same experiment: other luck, other initial weights. */
+  setSeed(seed: number) {
+    this.seed = seed;
+    this.reset();
+  }
+
   setAlgorithm(index: number, algoId: string) {
     this.pause();
-    this.playback = null;
+    this.live();
     this.panes[index] = this.makePane(algoId);
     this.notify();
   }
@@ -181,7 +207,7 @@ export class LabEngine {
     const main = this.panes[this.panes.length - 1].info.id;
     const rivalId = !this.team ? 'random' : main === 'independent_learners' ? 'value_decomposition' : 'independent_learners';
     this.pause();
-    this.playback = null;
+    this.live();
     if (on && this.panes.length === 1) this.panes.unshift(this.makePane(rivalId));
     if (!on && this.panes.length === 2) this.panes.shift();
     this.notify();
@@ -247,7 +273,7 @@ export class LabEngine {
     if (this.allDone) return;
     this.target = null;
     this.running = true;
-    this.playback = null;
+    this.live();
     this.play = null;
     this.wake();
     this.notify();
@@ -273,7 +299,7 @@ export class LabEngine {
   /** One step of every pane (one move, or one sweep), whatever the speed. */
   stepOnce() {
     this.pause();
-    this.playback = null;
+    this.live();
     for (const p of this.panes) p.trainer.step();
     this.notify();
   }
@@ -281,7 +307,7 @@ export class LabEngine {
   /** Finish the episode in progress (or one planning step) on every pane. */
   episodeOnce() {
     this.pause();
-    this.playback = null;
+    this.live();
     for (const p of this.panes) p.trainer.runEpisodes(1);
     this.notify();
   }
@@ -305,7 +331,8 @@ export class LabEngine {
     this.lastFrame = now;
 
     if (this.running) this.advance(dt);
-    const animating = this.running || this.playbackActive(now);
+    if (this.replayStart !== null) this.advanceReplay(now);
+    const animating = this.running || this.replayStart !== null || this.playbackActive(now);
     this.notify(now, false);
     if (animating) this.wake();
     else this.notify();
@@ -338,6 +365,57 @@ export class LabEngine {
     return this.running && !this.target && SPEEDS[this.speed].online <= 60;
   }
 
+  // ------------------------------------------------------------ the time machine
+  /** Frames recorded so far, for the main agent. */
+  get frames(): readonly Frame[] {
+    return this.panes[this.panes.length - 1].film.frames;
+  }
+
+  /** Back to the present, with nothing playing. */
+  private live() {
+    this.playback = null;
+    this.rewind = this.replayStart = null;
+  }
+
+  /** Show the agents as they were at a frame of the film; null to come back. */
+  rewindTo(frame: number | null) {
+    this.pause();
+    this.live();
+    this.play = null;
+    this.rewind = frame === null || frame >= this.frames.length - 1 ? null : Math.max(0, frame);
+    this.notify();
+  }
+
+  get replaying(): boolean {
+    return this.replayStart !== null;
+  }
+
+  /** Play the film of the training from where it is (or from the start). */
+  replay() {
+    const from = this.rewind ?? 0;
+    this.rewindTo(from);
+    this.replayStart = performance.now() - (REPLAY_MS * from) / Math.max(1, this.frames.length - 1);
+    this.wake();
+    this.notify();
+  }
+
+  private advanceReplay(now: number) {
+    const last = this.frames.length - 1;
+    const at = Math.floor(((now - this.replayStart!) / REPLAY_MS) * last);
+    if (at >= last) this.live();
+    else this.rewind = at;
+  }
+
+  /** The frame a pane shows while rewound: two agents are compared at the same episode. */
+  past(index: number): Frame | null {
+    return this.rewind === null ? null : this.panes[index].film.at(this.frames[this.rewind].count);
+  }
+
+  /** Episodes behind what is on screen. */
+  countShown(index: number): number {
+    return this.past(index)?.count ?? this.panes[index].trainer.count;
+  }
+
   // ------------------------------------------------------------ watch & crowd
   /** Why the agents cannot be watched yet, or null. */
   get notReady(): string | null {
@@ -356,6 +434,7 @@ export class LabEngine {
   private release(kind: 'watch' | 'crowd', n: number, stepMs: number) {
     if (this.notReady) return;
     this.pause();
+    this.live();
     this.play = null;
     for (const p of this.panes) p.playback = Array.from({ length: n }, () => p.trainer.rollout(true)).flat();
     this.playback = { kind, start: performance.now(), stepMs };
@@ -433,6 +512,7 @@ export class LabEngine {
       return { row, col, fate, agent };
     };
 
+    if (this.rewind !== null) return [];
     if (this.play && index === this.panes.length - 1) return [at(this.play.state)];
 
     if (this.playback && pane.playback) {
@@ -458,6 +538,8 @@ export class LabEngine {
   /** The paths to draw behind the agents, one each. */
   trails(index: number, now = performance.now()): number[][] {
     const pane = this.panes[index];
+    const past = this.past(index);
+    if (past) return past.trails;
     if (this.play && index === this.panes.length - 1) return [this.play.trail];
     if (this.playback?.kind === 'watch' && pane.playback) {
       const t = Math.floor(this.playbackStep(now));
@@ -486,15 +568,22 @@ export class LabEngine {
    */
   beliefs(index: number, now = performance.now()): Beliefs {
     const pane = this.panes[index];
+    const past = this.past(index);
+    if (past) return beliefsIn(past.stills[this.eyes]);
     const tr = pane.trainer;
     if (!(tr instanceof TeamTrainer)) return tr.agent;
-    const { agent, env } = tr;
-    const i = this.eyes;
     let cells = this.cellsNow(tr);
     if (this.playback?.kind === 'watch' && pane.playback) {
       const t = Math.max(0, Math.floor(this.playbackStep(now)));
       cells = pane.playback.map((r) => r.states[Math.min(t, r.states.length - 1)]);
     }
+    return this.beliefsNow(pane, this.eyes, cells);
+  }
+
+  /** What agent `i` of a pane believes in every cell, with its team mates in `cells` (at the start if unknown). */
+  private beliefsNow({ trainer }: Pane, i: number, cells: readonly number[] = []): Beliefs {
+    if (!(trainer instanceof TeamTrainer)) return trainer.agent;
+    const { agent, env } = trainer;
     if (!cells.length) cells = env.starts;
     const views = Array.from({ length: env.grid.nStates }, (_, s) =>
       look(

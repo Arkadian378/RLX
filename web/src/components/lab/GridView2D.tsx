@@ -53,7 +53,7 @@ export default function GridView2D({ engine, index, options, accent, brush, onHo
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w, h);
       drawGrid(ctx, w, h, engine, index, propsRef.current);
-      if (engine.running || engine.playback) raf = requestAnimationFrame(draw);
+      if (engine.running || engine.playback || engine.replaying) raf = requestAnimationFrame(draw);
     };
     const request = () => {
       if (!raf) raf = requestAnimationFrame(draw);
@@ -134,6 +134,7 @@ function drawGrid(
   const live = (s: number) => !'#GH'.includes(env.tile(s));
   const vs = valueScale(V, live);
   const qs = Q ? valueScale(Q.flatMap((q, s) => (live(s) ? Array.from(q) : [])), () => true) : null;
+  const trained = engine.countShown(index) > 0;
   const gap = Math.max(1, cell * 0.06);
   const k = cell / 60;
   // A canvas does not resolve CSS variables in a font.
@@ -240,7 +241,7 @@ function drawGrid(
     }
 
     // Policy arrows: the greedy actions
-    if (options.arrows && !crowd && !brush && live(s) && pane.trainer.count > 0 && pane.info.id !== 'random') {
+    if (options.arrows && !crowd && !brush && live(s) && trained && pane.info.id !== 'random') {
       const p = pi[s];
       const best = Math.max(...p);
       if (best > Math.min(...p) + 1e-9) {

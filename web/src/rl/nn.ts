@@ -9,13 +9,16 @@
  * dLoss/db to `grad` (backpropagation); `step` moves the weights with Adam.
  * A test compares the gradients with finite differences.
  *
- * Inputs are features that are on or off ("row 3", "column 5"), given as the
- * list of those that are on: W x is then just a sum of a few columns of W.
+ * On a grid the inputs are features that are on or off ("row 3", "column 5"),
+ * given as the list of those that are on: W x is then just a sum of a few columns
+ * of W. In continuous worlds they are plain numbers, given as a Float64Array.
  */
 import type { Rng } from './random';
 
 /** Indices of the inputs that are 1; all the others are 0. */
 export type Features = readonly number[];
+/** The input of a network: which features are on, or all the numbers. */
+export type Input = Features | Float64Array;
 
 interface Layer {
   nIn: number;
@@ -36,7 +39,7 @@ export class MLP {
   grad: Float64Array;
 
   // What the last `forward` computed: `backward` needs it.
-  private x: Features = [];
+  private x: Input = [];
   private out: Float64Array[];
   /** dLoss/d(output of each layer), reused by every `backward`. */
   private d: Float64Array[];
@@ -73,46 +76,54 @@ export class MLP {
     });
   }
 
-  forward(x: Features): Float64Array {
+  forward(x: Input): Float64Array {
     this.x = x;
     const { theta, layers } = this;
     for (let l = 0; l < layers.length; l++) {
-      const { nIn, nOut, W, b } = layers[l];
+      const { nOut, W, b } = layers[l];
       const y = this.out[l];
       for (let j = 0; j < nOut; j++) y[j] = theta[b + j];
       if (l === 0) {
-        for (const i of x) for (let j = 0, w = W + i * nOut; j < nOut; j++) y[j] += theta[w + j];
-      } else {
-        const h = this.out[l - 1];
-        for (let i = 0; i < nIn; i++) {
-          const hi = h[i];
-          if (hi === 0) continue;
-          for (let j = 0, w = W + i * nOut; j < nOut; j++) y[j] += theta[w + j] * hi;
-        }
-      }
+        if (x instanceof Float64Array) this.weigh(x, l, y);
+        else for (const i of x) for (let j = 0, w = W + i * nOut; j < nOut; j++) y[j] += theta[w + j];
+      } else this.weigh(this.out[l - 1], l, y);
       if (l < layers.length - 1) for (let j = 0; j < nOut; j++) if (y[j] < 0) y[j] = 0; // relu
     }
     return new Float64Array(this.out[layers.length - 1]);
   }
 
-  /** Backpropagate dLoss/dy through the last `forward`, adding to `grad`. */
-  backward(dy: ArrayLike<number>): void {
+  /** y += W h, for the weights of layer l. */
+  private weigh(h: Float64Array, l: number, y: Float64Array): void {
+    const { nIn, nOut, W } = this.layers[l];
+    const { theta } = this;
+    for (let i = 0; i < nIn; i++) {
+      const hi = h[i];
+      if (hi === 0) continue;
+      for (let j = 0, w = W + i * nOut; j < nOut; j++) y[j] += theta[w + j] * hi;
+    }
+  }
+
+  /**
+   * Backpropagate dLoss/dy through the last `forward`, adding to `grad`. When the
+   * input was a list of numbers, returns dLoss/dx too: a network can feed another.
+   */
+  backward(dy: ArrayLike<number>): Float64Array | null {
     const { theta, grad, layers } = this;
     this.d[layers.length - 1].set(dy);
     for (let l = layers.length - 1; l >= 0; l--) {
       const { nIn, nOut, W, b } = layers[l];
       const d = this.d[l];
       for (let j = 0; j < nOut; j++) grad[b + j] += d[j];
-      if (l === 0) {
+      if (l === 0 && !(this.x instanceof Float64Array)) {
         for (const i of this.x) for (let j = 0, w = W + i * nOut; j < nOut; j++) grad[w + j] += d[j];
-        return;
+        return null;
       }
-      const h = this.out[l - 1];
-      const dh = this.d[l - 1];
+      const h = l === 0 ? (this.x as Float64Array) : this.out[l - 1];
+      const dh = l === 0 ? new Float64Array(nIn) : this.d[l - 1];
       for (let i = 0; i < nIn; i++) {
         const hi = h[i];
         dh[i] = 0;
-        if (hi === 0) continue; // relu is off: no gradient through this unit
+        if (hi === 0 && l > 0) continue; // relu is off: no gradient through this unit
         let sum = 0;
         for (let j = 0, w = W + i * nOut; j < nOut; j++) {
           grad[w + j] += d[j] * hi;
@@ -120,7 +131,9 @@ export class MLP {
         }
         dh[i] = sum;
       }
+      if (l === 0) return dh;
     }
+    return null;
   }
 
   /** One Adam step down the gradient (Kingma & Ba 2015), then forget the gradient. */

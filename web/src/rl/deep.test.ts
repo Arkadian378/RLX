@@ -106,7 +106,7 @@ describe('by hand', () => {
 
     class Peek extends DoubleDQN {
       both(s: number) {
-        return [this.future(s), largest(this.target.forward(this.x[s]))];
+        return [this.future(s), largest(this.Q(s, this.target))];
       }
     }
     const agent = new Peek(makeEnv('gridworld'), params, 0);

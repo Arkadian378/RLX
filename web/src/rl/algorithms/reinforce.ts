@@ -14,18 +14,18 @@
  *
  * The step is taken by Adam, on the sum over the episode.
  */
-import type { Transition } from '../agent';
+import type { Obs, Transition } from '../agent';
 import { policyGradient } from '../nn';
 import { ActorCritic } from './actor_critic';
 
 export class Reinforce extends ActorCritic {
-  private episode: Transition[] = [];
+  private episode: Transition<Obs>[] = [];
 
-  beginEpisode(_state: number): void {
+  beginEpisode(_state: Obs): void {
     this.episode = [];
   }
 
-  observe(t: Transition): void {
+  observe(t: Transition<Obs>): void {
     this.episode.push(t);
   }
 
@@ -35,7 +35,7 @@ export class Reinforce extends ActorCritic {
     for (let t = this.episode.length - 1; t >= 0; t--) {
       const { state, action, reward } = this.episode[t];
       G = reward + gamma * G;
-      const v = this.critic.forward(this.x[state])[0];
+      const v = this.V(state);
       const b = baseline >= 0.5 ? v : 0;
       this.actor.backward(policyGradient(this.probs(state), action, gamma ** t * (G - b)));
       this.critic.backward([(v - G) / this.episode.length]); // down the gradient of (V - G)^2 / 2

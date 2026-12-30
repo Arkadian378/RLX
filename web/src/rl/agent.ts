@@ -12,17 +12,21 @@
  * a slider moved in the middle of training takes effect on the next update.
  */
 import type { GridEnv } from './grid';
-import type { Features, MLP, ReplayBuffer } from './nn';
+import type { Input, MLP, ReplayBuffer } from './nn';
 import { Rng, argmaxRandom } from './random';
 
-export interface Transition {
-  state: number;
+/** One step of experience. A state is the number of a cell, or in continuous worlds (control.ts) a vector. */
+export interface Transition<S = number> {
+  state: S;
   action: number;
   reward: number;
-  next: number;
+  next: S;
   terminated: boolean;
   truncated: boolean;
 }
+
+/** What a deep agent can stand in: a cell of a grid, or a continuous state. */
+export type Obs = number | Float64Array;
 
 export type Params = Record<string, number>;
 
@@ -30,8 +34,8 @@ export type Params = Record<string, number>;
 export interface NetworkInfo {
   name: string;
   net: MLP;
-  inputs: string[];
-  outputs: string[];
+  inputs: readonly string[];
+  outputs: readonly string[];
   /** In a team: whose network it is, or 'state' when it reads the full state. */
   of?: number | 'state';
 }
@@ -51,7 +55,7 @@ export abstract class Agent {
 
   /** Choose an action. `greedy` turns exploration off (evaluation). */
   abstract act(state: number, greedy?: boolean): number;
-  beginEpisode(_state: number): void {}
+  beginEpisode(_state: Obs): void {}
   observe(_t: Transition): void {}
   endEpisode(): void {}
 
@@ -71,11 +75,11 @@ export abstract class Agent {
   networks(): NetworkInfo[] {
     return [];
   }
-  perceive(_state: number): Features {
+  perceive(_state: Obs): Input {
     return [];
   }
   /** Its replay buffer, if it has one. */
-  readonly memory: ReplayBuffer<Transition> | null = null;
+  readonly memory: ReplayBuffer<Transition<Obs>> | null = null;
 }
 
 /** The epsilon-greedy policy of one row of Q; tied best actions share the greedy mass. */

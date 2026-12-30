@@ -5,6 +5,7 @@
  * Lessons that wait for their class are in UPCOMING.
  */
 import type { Agent, Params } from './agent';
+import type { ControlAgent, ControlEnv } from './control';
 import type { GridEnv } from './grid';
 import type { TeamAgent, TeamEnv } from './team';
 import { A2C } from './algorithms/a2c';
@@ -18,6 +19,7 @@ import { MCTS } from './algorithms/mcts';
 import { NStepSarsa } from './algorithms/nstep';
 import { PPO } from './algorithms/ppo';
 import { QMIX } from './algorithms/qmix';
+import { SemiGradientSarsa } from './algorithms/semi_gradient';
 import { PrioritizedSweeping } from './algorithms/sweeping';
 import { RandomAgent } from './algorithms/random';
 import { Reinforce } from './algorithms/reinforce';
@@ -25,8 +27,8 @@ import { ExpectedSarsa, QLearning, Sarsa } from './algorithms/td';
 import { SarsaLambda, WatkinsQ } from './algorithms/traces';
 import { VDN } from './algorithms/vdn';
 
-/** `team`: several agents learning in the same world (see team.ts). */
-export type Kind = 'online' | 'planning' | 'bandit' | 'team';
+/** `team`: several agents learning in the same world (see team.ts). `control`: only for continuous worlds (control.ts). */
+export type Kind = 'online' | 'planning' | 'bandit' | 'team' | 'control';
 
 export interface ParamSpec {
   key: string;
@@ -40,6 +42,8 @@ export interface ParamSpec {
   hint: string;
   /** Logarithmic slider (tolerances, learning rates). */
   log?: boolean;
+  /** The agent has to be built again when it changes: it decides the shape of what it learns with. */
+  rebuild?: boolean;
   /** Step of a logarithmic slider, in powers of ten (1 by default). */
   logStep?: number;
 }
@@ -59,6 +63,7 @@ export const FAMILIES: FamilyInfo[] = [
   { id: 'td', label: 'Temporal-difference learning', chapter: 'S&B ch. 6' },
   { id: 'nstep', label: 'n-step bootstrapping', chapter: 'S&B ch. 7' },
   { id: 'planning', label: 'Planning and learning', chapter: 'S&B ch. 8' },
+  { id: 'approx', label: 'Function approximation', chapter: 'S&B ch. 9 and 10' },
   { id: 'traces', label: 'Eligibility traces', chapter: 'S&B ch. 12' },
   { id: 'deep', label: 'Deep reinforcement learning', chapter: 'S&B ch. 13 and research papers' },
   { id: 'marl', label: 'Multi-agent reinforcement learning', chapter: 'Research papers' },
@@ -84,6 +89,14 @@ export interface AlgorithmInfo extends LessonInfo {
   /** Environment the page opens on. */
   defaultEnv: string;
   make?: (env: GridEnv, params: Params, seed?: number) => Agent;
+  /** For continuous worlds: how to make it, and the parameters that suit them better than the usual ones. */
+  control?: {
+    make: (env: ControlEnv, params: Params, seed?: number) => ControlAgent;
+    params?: Params;
+    /** For some worlds in particular. */
+    worlds?: Record<string, Params>;
+    defaultEnv: string;
+  };
   /** For the `team` kind, instead of `make`. */
   makeTeam?: (env: TeamEnv, params: Params, seed?: number) => TeamAgent;
 }
@@ -153,6 +166,12 @@ const tabular =
 const onGrid =
   <T extends Agent>(Cls: new (env: GridEnv, p: Params, seed?: number) => T) =>
   (env: GridEnv, params: Params, seed?: number) =>
+    new Cls(env, params, seed);
+
+/** The deep agents live on a grid and in continuous worlds alike. */
+const inControl =
+  <T extends ControlAgent>(Cls: new (env: ControlEnv, p: Params, seed?: number) => T) =>
+  (env: ControlEnv, params: Params, seed?: number) =>
     new Cls(env, params, seed);
 
 const team =
@@ -362,6 +381,30 @@ export const ALGORITHMS: AlgorithmInfo[] = [
     make: onGrid(MCTS),
   },
   {
+    id: 'semi_gradient_sarsa',
+    name: 'Semi-gradient SARSA',
+    family: 'approx',
+    reference: 'S&B 10.1',
+    kind: 'control',
+    unit: 'episode',
+    summary: 'SARSA where no table fits: overlapping grids of tiles share what they learn between similar states.',
+    rule: '\\mathbf{w} \\leftarrow \\mathbf{w} + \\alpha\\,\\big[R + \\gamma\\,\\hat q(S\',A\',\\mathbf{w}) - \\hat q(S,A,\\mathbf{w})\\big]\\,\\nabla \\hat q(S,A,\\mathbf{w})',
+    params: [
+      gamma(1),
+      alpha(0.3),
+      { ...epsilon(0), max: 0.5 },
+      { key: 'lambda', label: 'trace decay', symbol: '\\lambda', min: 0, max: 1, step: 0.01, default: 0, hint: 'Above 0, the tiles seen lately learn from every step too.' },
+      { key: 'tilings', label: 'tilings', symbol: 'm', min: 1, max: 16, step: 1, default: 8, rebuild: true, hint: 'Grids laid over each other. More: finer differences between states.' },
+      { key: 'bins', label: 'tiles per side', symbol: 'b', min: 2, max: 12, step: 1, default: 8, rebuild: true, hint: 'Size of the tiles. Fewer, larger tiles: learning spreads further, details are lost.' },
+    ],
+    defaultEnv: 'mountaincar',
+    control: {
+      make: inControl(SemiGradientSarsa),
+      defaultEnv: 'mountaincar',
+      worlds: { cartpole: { epsilon: 0.05, bins: 6 }, pendulum: { gamma: 0.98, epsilon: 0.05 }, acrobot: { bins: 6 }, rocket: { bins: 4, gamma: 0.99, epsilon: 0.05 } },
+    },
+  },
+  {
     id: 'sarsa_lambda',
     name: 'SARSA(λ)',
     family: 'traces',
@@ -399,6 +442,7 @@ export const ALGORITHMS: AlgorithmInfo[] = [
     params: [gamma(), lr(), epsilon(), batch, targetEvery(100)],
     defaultEnv: 'gridworld',
     make: onGrid(DQN),
+    control: { make: inControl(DQN), params: { targetEvery: 200 }, defaultEnv: 'cartpole' },
   },
   {
     id: 'double_dqn',
@@ -412,6 +456,7 @@ export const ALGORITHMS: AlgorithmInfo[] = [
     params: [gamma(), lr(), epsilon(), batch, targetEvery(100)],
     defaultEnv: 'gridworld',
     make: onGrid(DoubleDQN),
+    control: { make: inControl(DoubleDQN), params: { targetEvery: 200 }, defaultEnv: 'cartpole' },
   },
   {
     id: 'reinforce',
@@ -432,6 +477,7 @@ export const ALGORITHMS: AlgorithmInfo[] = [
     ],
     defaultEnv: 'gridworld',
     make: onGrid(Reinforce),
+    control: { make: inControl(Reinforce), defaultEnv: 'cartpole' },
   },
   {
     id: 'a2c',
@@ -450,6 +496,7 @@ export const ALGORITHMS: AlgorithmInfo[] = [
     ],
     defaultEnv: 'gridworld',
     make: onGrid(A2C),
+    control: { make: inControl(A2C), params: { n: 32, lr: 10 ** -2.5, entropy: 0 }, defaultEnv: 'cartpole' },
   },
   {
     id: 'ppo',
@@ -463,6 +510,7 @@ export const ALGORITHMS: AlgorithmInfo[] = [
     params: ppoParams({ gamma: 0.99, lr: 1e-3, horizon: 128, entropy: 0.01 }),
     defaultEnv: 'gridworld',
     make: onGrid(PPO),
+    control: { make: inControl(PPO), params: { lr: 10 ** -3.25, horizon: 1024, epochs: 6 }, worlds: { pendulum: { gamma: 0.95 }, acrobot: { lr: 1e-3 } }, defaultEnv: 'rocket' },
   },
   {
     id: 'independent_learners',
@@ -547,6 +595,15 @@ export const getAlgorithm = (id: string) => ALGORITHMS.find((a) => a.id === id) 
 
 export const defaultParams = (info: AlgorithmInfo): Params =>
   Object.fromEntries(info.params.map((p) => [p.key, p.default]));
+
+/** The default parameters of an algorithm in a continuous world. */
+export const controlParams = (info: AlgorithmInfo, world: string): Params => ({ ...defaultParams(info), ...info.control?.params, ...info.control?.worlds?.[world] });
+
+export function makeControlAgent(id: string, env: ControlEnv, params?: Params, seed?: number): ControlAgent {
+  const info = getAlgorithm(id);
+  if (!info?.control) throw new Error(`'${id}' does not live in continuous worlds.`);
+  return info.control.make(env, { ...controlParams(info, env.id), ...params }, seed);
+}
 
 export function makeAgent(id: string, env: GridEnv, params?: Params, seed?: number): Agent {
   const info = getAlgorithm(id);

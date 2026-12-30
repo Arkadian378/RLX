@@ -14,14 +14,14 @@
  * The paper runs many copies of the world in parallel; here there is one, the
  * one you are watching.
  */
-import type { Transition } from '../agent';
+import type { Obs, Transition } from '../agent';
 import { policyGradient } from '../nn';
 import { ActorCritic } from './actor_critic';
 
 export class A2C extends ActorCritic {
-  private steps: Transition[] = [];
+  private steps: Transition<Obs>[] = [];
 
-  observe(t: Transition): void {
+  observe(t: Transition<Obs>): void {
     this.steps.push(t);
     if (t.terminated || t.truncated || this.steps.length >= Math.round(this.params.n)) this.update();
   }

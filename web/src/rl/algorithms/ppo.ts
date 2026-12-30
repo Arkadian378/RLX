@@ -11,7 +11,7 @@
  * the min picks the clipped term, which is constant: no gradient, no push.
  * A_t is the generalised advantage estimate (see `gae`), normalised.
  */
-import type { Transition } from '../agent';
+import type { Obs, Transition } from '../agent';
 import { gae, normalised, policyGradient, shuffled } from '../nn';
 import { ActorCritic } from './actor_critic';
 
@@ -27,9 +27,9 @@ export function clippedWeight(rho: number, A: number, eps: number): number {
 }
 
 export class PPO extends ActorCritic {
-  private steps: (Transition & { pOld: number })[] = [];
+  private steps: (Transition<Obs> & { pOld: number })[] = [];
 
-  observe(t: Transition): void {
+  observe(t: Transition<Obs>): void {
     this.steps.push({ ...t, pOld: this.probs(t.state)[t.action] });
     if (this.steps.length >= Math.round(this.params.horizon)) this.update();
   }

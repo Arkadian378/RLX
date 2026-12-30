@@ -15,22 +15,12 @@
  * As in the paper, the error is clipped to [-1, 1] inside the gradient. The
  * exploration rate is a constant here (a slider) instead of slowly going down.
  */
-import { Agent, epsilonGreedy, type NetworkInfo, type Params, type Transition } from '../agent';
-import { ACTIONS, type GridEnv } from '../grid';
-import { HIDDEN, MLP, ReplayBuffer, largest, type Features } from '../nn';
+import { Agent, epsilonGreedy, type NetworkInfo, type Obs, type Params, type Transition } from '../agent';
+import type { ControlEnv } from '../control';
+import type { GridEnv } from '../grid';
+import { HIDDEN, MLP, ReplayBuffer, largest, type Input } from '../nn';
 import { argmaxRandom } from '../random';
-
-/** What a network sees of a cell: its row and its column. Cells of the same row share weights, so learning spreads. */
-export const cellFeatures = (env: GridEnv, state: number): Features => {
-  const [row, col] = env.toCell(state);
-  return [row, env.rows + col];
-};
-
-/** The names of those inputs. */
-export const cellNames = (env: GridEnv): string[] => [
-  ...Array.from({ length: env.rows }, (_, r) => `row ${r}`),
-  ...Array.from({ length: env.cols }, (_, c) => `column ${c}`),
-];
+import { Senses } from '../senses';
 
 const CAPACITY = 10_000;
 export const clip = (x: number, limit: number) => Math.max(-limit, Math.min(limit, x));
@@ -38,34 +28,38 @@ export const clip = (x: number, limit: number) => Math.max(-limit, Math.min(limi
 export class DQN extends Agent {
   readonly net: MLP;
   readonly target: MLP;
-  readonly memory = new ReplayBuffer<Transition>(CAPACITY);
-  protected readonly x: Features[];
-  private readonly inputs: string[];
+  readonly memory = new ReplayBuffer<Transition<Obs>>(CAPACITY);
+  protected readonly senses: Senses;
   private updates = 0;
 
-  constructor(env: GridEnv, params: Params, seed?: number) {
-    super(env.nStates, env.nActions, params, seed);
-    this.x = Array.from({ length: env.nStates }, (_, s) => cellFeatures(env, s));
-    this.inputs = cellNames(env);
-    const sizes = [env.rows + env.cols, ...HIDDEN, env.nActions];
+  constructor(env: GridEnv | ControlEnv, params: Params, seed?: number) {
+    const senses = new Senses(env);
+    super(senses.nStates, senses.nActions, params, seed);
+    this.senses = senses;
+    const sizes = [senses.inputs.length, ...HIDDEN, senses.nActions];
     this.net = new MLP(sizes, this.rng);
     this.target = new MLP(sizes, this.rng);
     this.target.copyFrom(this.net);
   }
 
-  act(state: number, greedy = false): number {
-    if (!greedy && this.rng.random() < this.params.epsilon) return this.rng.int(this.nActions);
-    return argmaxRandom(this.net.forward(this.x[state]), this.rng);
+  /** Q(s, .) for the current weights, or for the old ones. */
+  Q(state: Obs, net = this.net): Float64Array {
+    return net.forward(this.senses.of(state));
   }
 
-  observe(t: Transition): void {
+  act(state: Obs, greedy = false): number {
+    if (!greedy && this.rng.random() < this.params.epsilon) return this.rng.int(this.nActions);
+    return argmaxRandom(this.Q(state), this.rng);
+  }
+
+  observe(t: Transition<Obs>): void {
     this.memory.push(t);
     const batch = Math.round(this.params.batch);
     if (this.memory.size < batch) return;
 
     for (const { state, action, reward, next, terminated } of this.memory.sample(batch, this.rng)) {
       const y = reward + this.params.gamma * (terminated ? 0 : this.future(next));
-      const error = this.net.forward(this.x[state])[action] - y;
+      const error = this.Q(state)[action] - y;
       const dQ = new Float64Array(this.nActions); // only the action taken has an error
       dQ[action] = clip(error, 1) / batch;
       this.net.backward(dQ);
@@ -76,12 +70,12 @@ export class DQN extends Agent {
   }
 
   /** The guess of the future inside the target: the best action, according to the old weights. */
-  protected future(next: number): number {
-    return largest(this.target.forward(this.x[next]));
+  protected future(next: Obs): number {
+    return largest(this.Q(next, this.target));
   }
 
   qValues(): Float64Array[] {
-    return this.x.map((x) => this.net.forward(x));
+    return Array.from({ length: this.nStates }, (_, s) => this.Q(s));
   }
 
   values(): Float64Array {
@@ -89,15 +83,19 @@ export class DQN extends Agent {
   }
 
   networks(): NetworkInfo[] {
-    const names = { inputs: this.inputs, outputs: [...ACTIONS] };
+    const names = { inputs: this.senses.inputs, outputs: this.senses.actions };
     return [
       { name: 'Q', net: this.net, ...names },
       { name: 'Q target', net: this.target, ...names },
     ];
   }
 
-  perceive(state: number): Features {
-    return this.x[state];
+  perceive(state: Obs): Input {
+    return this.senses.of(state);
+  }
+
+  valueAt(state: Obs): number {
+    return largest(this.Q(state));
   }
 
   policy(): Float64Array[] {
@@ -113,8 +111,8 @@ export class DQN extends Agent {
  *     r + gamma * Q(s', argmax_a' Q(s', a'; theta); theta^-)
  */
 export class DoubleDQN extends DQN {
-  protected future(next: number): number {
-    const best = argmaxRandom(this.net.forward(this.x[next]), this.rng);
-    return this.target.forward(this.x[next])[best];
+  protected future(next: Obs): number {
+    const best = argmaxRandom(this.Q(next), this.rng);
+    return this.Q(next, this.target)[best];
   }
 }

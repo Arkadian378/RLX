@@ -128,8 +128,9 @@ function drawGrid(
   const { rows, cols } = env;
   const { cell, x0, y0 } = geometry(w, h, rows, cols);
   const crowd = engine.playback?.kind === 'crowd';
+  const bare = engine.hidesValues(brush);
   const agent = engine.beliefs(index);
-  const V = agent.values();
+  const V = (options.layer === 'trace' && agent.traces?.()) || agent.values();
   const Q = options.layer === 'q' ? agent.qValues() : null;
   const pi = agent.policy();
   const live = (s: number) => !'#GH'.includes(env.tile(s));
@@ -155,7 +156,7 @@ function drawGrid(
     // A wall is not a state: a hole in the board, so it never looks like a low value.
     if (t === '#') base = C.ink;
     else if (t === 'C') base = [34, 56, 70];
-    else if (!crowd && !brush && options.layer === 'values' && live(s)) base = vs.color(V[s]);
+    else if (!crowd && !bare && options.layer !== 'q' && options.layer !== 'plain' && live(s)) base = vs.color(V[s]);
     ctx.fillStyle = css(base);
     roundRect(ctx, inner.x, inner.y, inner.w, inner.h, cell * 0.08);
     ctx.fill();
@@ -168,7 +169,7 @@ function drawGrid(
     if (t === 'C') hatch(ctx, inner, cell);
 
     // Q triangles
-    if (Q && qs && live(s) && !crowd && !brush) {
+    if (Q && qs && live(s) && !crowd && !bare) {
       const cx = x + cell / 2;
       const cy = y + cell / 2;
       const corners = [
@@ -233,7 +234,7 @@ function drawGrid(
     }
 
     // Value label, in the corner: paths and arrows run through the middle.
-    if (options.labels && !crowd && !brush && live(s) && cell >= 38 && options.layer === 'values') {
+    if (options.labels && !crowd && !bare && live(s) && cell >= 38 && options.layer === 'values') {
       const size = Math.round(Math.min(15, Math.max(9, 11 * k)));
       ctx.fillStyle = css(inkOn(base), 0.8);
       ctx.font = `${size}px ${mono}`;
@@ -242,7 +243,7 @@ function drawGrid(
     }
 
     // Policy arrows: the greedy actions
-    if (options.arrows && !crowd && !brush && live(s) && trained && pane.info.id !== 'random') {
+    if (options.arrows && !crowd && !bare && live(s) && trained && pane.info.id !== 'random') {
       const p = pi[s];
       const best = Math.max(...p);
       if (best > Math.min(...p) + 1e-9) {
@@ -259,7 +260,7 @@ function drawGrid(
   }
 
   // Trail of the last episode, one per agent
-  const trails = crowd || brush || !options.trail ? [] : engine.trails(index);
+  const trails = crowd || bare || !options.trail ? [] : engine.trails(index);
   trails.forEach((trail, i) => {
     if (trail.length < 2) return;
     // Side by side in the corridors a team shares, instead of one on top of the other.
@@ -287,7 +288,7 @@ function drawGrid(
   });
 
   // Agents
-  const markers = brush ? [] : engine.markers(index);
+  const markers = bare ? [] : engine.markers(index);
   const many = crowd;
   markers.forEach((m, i) => {
     // Spread a crowd inside the cell so a hundred agents do not hide each other.

@@ -9,8 +9,9 @@
  */
 import type { NetworkInfo, Params } from '@/rl/agent';
 import type { Features } from '@/rl/nn';
+import { MCTS, type TreeNode } from '@/rl/algorithms/mcts';
 import { ENV_PRESETS, getPreset } from '@/rl/envs';
-import { ACTIONS, GridEnv, type GridRewards, type Tile } from '@/rl/grid';
+import { ACTIONS, GridEnv, type GridConfig, type GridRewards, type Tile } from '@/rl/grid';
 import { defaultParams, getAlgorithm, makeAgent, makeTeamAgent, type AlgorithmInfo } from '@/rl/registry';
 import { TEAM_ACTIONS, TeamEnv, TeamTrainer, look } from '@/rl/team';
 import { Trainer, type Rollout } from '@/rl/trainer';
@@ -46,6 +47,8 @@ export interface WorldConfig {
   rewards: GridRewards;
   slip: number;
   maxSteps: number;
+  /** What it turns into, and after how many steps of each agent (see GridConfig). */
+  change?: GridConfig['change'];
 }
 
 export interface Pane {
@@ -99,6 +102,8 @@ export interface Beliefs {
   values(): Float64Array;
   policy(): Float64Array[];
   qValues(): Float64Array[] | null;
+  /** How eligible each state is, for the agents that keep traces. */
+  traces?(): Float64Array | null;
 }
 
 export function worldFromPreset(id: string): WorldConfig {
@@ -109,6 +114,7 @@ export function worldFromPreset(id: string): WorldConfig {
     rewards: { step: 0, goal: 1, hole: 0, cliff: -100, ...c.rewards },
     slip: c.slip ?? 0,
     maxSteps: c.maxSteps ?? 200,
+    change: c.change,
   };
 }
 
@@ -140,6 +146,8 @@ export class LabEngine {
   private lastNotify = 0;
   /** Episodes each pane has to reach before training stops by itself ("+100 episodes"). */
   private target: number[] | null = null;
+  /** Edit the world under the agents, instead of starting them again. */
+  keepLearning = true;
   /** Several agents in the world instead of one: decided by the algorithms, which are all of the same kind. */
   readonly team: boolean;
 
@@ -176,8 +184,7 @@ export class LabEngine {
 
   // ------------------------------------------------------------ building
   private makeEnv(seed?: number): GridEnv {
-    const { layout, rewards, slip, maxSteps } = this.world;
-    return new GridEnv({ layout, rewards, slip, maxSteps, name: this.worldId }, seed);
+    return new GridEnv({ ...this.world, name: this.worldId }, seed);
   }
 
   private makePane(algoId: string, params?: Params): Pane {
@@ -283,20 +290,60 @@ export class LabEngine {
     this.reset();
   }
 
-  /** Edit the world (layout, rewards, slip, step limit). Agents restart: their old values meant another world. */
+  /**
+   * Edit the world (layout, rewards, slip, step limit). With `keepLearning` the
+   * agents stay in it with everything they know, and have to notice by themselves;
+   * otherwise, or when the world changes size, they start again.
+   */
   editWorld(change: Partial<WorldConfig>) {
-    this.world = { ...this.world, ...change };
+    const { layout } = this.world;
+    const next = change.layout ?? layout;
+    const sameSize = next.length === layout.length && next[0].length === layout[0].length;
+    this.world = { ...this.world, ...change, change: undefined };
     this.worldId = 'custom';
     this.play = null;
     this.tally = { you: 0, agent: 0, draw: 0 };
-    this.reset();
+    if (!this.keepLearning || !sameSize || change.maxSteps !== undefined || this.team) return this.reset();
+    this.playback = null;
+    this.rewind = this.replayStart = null;
+    for (const { env, trainer } of this.panes) {
+      env.become(this.world);
+      trainer.converged = false; // a planner has something to compute again
+    }
+    this.notify();
+  }
+
+  setKeepLearning(on: boolean) {
+    this.keepLearning = on;
+    this.notify();
+  }
+
+  /** While editing, the values disappear if the agents are going to forget them anyway. */
+  hidesValues(brush: Tile | null): boolean {
+    return brush !== null && (this.team || !this.keepLearning);
+  }
+
+  /** The two maps of a world that changes: go to the other one now. */
+  changeNow() {
+    const { change, layout } = this.world;
+    if (!change) return;
+    for (const { env } of this.panes) env.become({ layout: this.changed ? layout : change.layout });
+    this.notify();
+  }
+
+  /** Whether the agents are already in the second map of a world that changes. */
+  get changed(): boolean {
+    const { change } = this.world;
+    const { layout } = this.panes[this.panes.length - 1].env;
+    return !!change && change.layout.every((row, r) => row === layout[r]);
   }
 
   paint(state: number, tile: Tile) {
-    const cols = this.world.layout[0].length;
+    const now = this.panes[this.panes.length - 1].env.layout;
+    const cols = now[0].length;
     const r = Math.floor(state / cols);
     const c = state % cols;
-    const rows = this.world.layout.map((row) => row.split(''));
+    const rows = now.map((row) => row.split(''));
     if (rows[r][c] === tile) return;
     // A team needs every start and its home: only floor and walls can change.
     if (this.team && !('.#'.includes(rows[r][c]) && '.#'.includes(tile))) return;
@@ -710,6 +757,19 @@ export class LabEngine {
     if (!(trainer instanceof TeamTrainer)) return trainer.agent.perceive(cells[0]);
     const view = look(trainer.env, cells);
     return of === 'state' ? view.state : view.obs[of ?? 0];
+  }
+
+  /** Whether the main agent keeps eligibility traces: then there is one more layer to look at. */
+  get hasTraces(): boolean {
+    const { agent } = this.panes[this.panes.length - 1].trainer;
+    return 'traces' in agent && agent.traces() !== null;
+  }
+
+  /** The tree the agent is thinking with, for the methods that search. */
+  tree(index: number): TreeNode | null {
+    if (this.rewind !== null || this.play || this.playback?.kind === 'crowd') return null;
+    const { agent } = this.panes[index].trainer;
+    return agent instanceof MCTS ? agent.thought : null;
   }
 
   /** Names of the actions, in the order of a row of Q. */

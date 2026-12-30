@@ -34,14 +34,14 @@ export interface Result {
 }
 
 export function runSeed({ group, algo, params, world, episodes, seed }: Job): Result {
-  const { layout, rewards, slip, maxSteps } = world;
+  const { layout, rewards, maxSteps } = world;
   const team = getAlgorithm(algo)?.kind === 'team';
   let trainer: Trainer | TeamTrainer;
   if (team) {
     const env = new TeamEnv({ layout, rewards, maxSteps });
     trainer = new TeamTrainer(env, makeTeamAgent(algo, env, params, seed));
   } else {
-    const env = new GridEnv({ layout, rewards, slip, maxSteps }, seed);
+    const env = new GridEnv(world, seed);
     trainer = new Trainer(env, makeAgent(algo, env, params, seed), seed);
   }
   const n = Math.min(POINTS, episodes);

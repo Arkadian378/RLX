@@ -9,7 +9,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import dynamic from 'next/dynamic';
-import { Box, Pencil } from 'lucide-react';
+import { Box, Pencil, Shuffle } from 'lucide-react';
 import { ENV_PRESETS, TEAM_PRESETS } from '@/rl/envs';
 import { TILES, type Tile } from '@/rl/grid';
 import { ALGORITHMS, RANDOM_BASELINE, getAlgorithm } from '@/rl/registry';
@@ -104,8 +104,13 @@ export default function Lab({ algorithm, env, team }: LabProps) {
             {engine.worldId === 'custom' && <Chip active>Your world</Chip>}
           </div>
           <p className="text-xs leading-relaxed text-steel">
-            {presets.find((p) => p.id === engine.worldId)?.description ?? 'A world you built. Agents restart whenever it changes.'}
+            {presets.find((p) => p.id === engine.worldId)?.description ?? 'A world you built.'}
           </p>
+          {engine.world.change && (
+            <Btn onClick={() => engine.changeNow()} active={engine.changed} icon={<Shuffle size={14} />} title="The agent is not told: it has to find out">
+              {engine.changed ? 'Change it back' : 'Change it now'}
+            </Btn>
+          )}
           <Btn onClick={() => setBrush(editing ? null : '#')} active={editing} icon={<Pencil size={14} />}>
             {editing ? 'Done editing' : 'Edit the world'}
           </Btn>
@@ -175,6 +180,7 @@ export default function Lab({ algorithm, env, team }: LabProps) {
             options={[
               ['values', 'V(s)'],
               ...(view.dim === '2d' ? ([['q', 'Q(s,a)']] as const) : []),
+              ...(engine.hasTraces ? ([['trace', 'traces']] as const) : []),
               ['plain', 'tiles'],
             ]}
             onChange={(layer) => setView({ ...view, layer })}
@@ -369,6 +375,13 @@ function WorldEditor({ engine, brush, setBrush }: { engine: LabEngine; brush: Ti
   return (
     <div className="space-y-3 rounded-lg border border-line bg-ink/60 p-3">
       <p className="text-[11px] text-steel">Pick a tile, then click or drag on the grid (2D or 3D).</p>
+      {!engine.team && (
+        <Toggle
+          label="agents keep what they learned"
+          checked={engine.keepLearning}
+          onChange={(on) => engine.setKeepLearning(on)}
+        />
+      )}
       <div className="flex flex-wrap gap-1.5">
         {TILES.filter((t) => !engine.team || '.#'.includes(t)).map((t) => (
           <Chip key={t} active={brush === t} onClick={() => setBrush(t)}>

@@ -86,7 +86,7 @@ export function decode(hash: string): Shared | null {
     seed: whole('seed', 1e9),
     train: whole('train', MAX_TRAIN),
     dim: q.get('view') === '2d' ? '2d' : undefined,
-    layer: show === 'q' || show === 'plain' ? show : undefined,
+    layer: show === 'q' || show === 'plain' || show === 'trace' ? show : undefined,
   };
 }
 

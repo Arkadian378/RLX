@@ -15,7 +15,7 @@ import { OrbitControls } from '@react-three/drei';
 import { Bloom, EffectComposer } from '@react-three/postprocessing';
 import { MOVES, type Tile } from '@/rl/grid';
 import { DotField, GROUND, Goal, tileFace } from '@/components/scene/look';
-import { C, TEAM, inkOn, light, type RGB, valueScale } from './colors';
+import { C, TEAM, inkOn, light, ramp, type RGB, valueScale } from './colors';
 import { CROWD, type LabEngine } from './engine';
 import type { ViewOptions } from './view';
 
@@ -147,13 +147,16 @@ function World({ engine, index, options, accent, brush, onHover }: Props) {
     const pane = engine.panes[index];
     const agent = engine.beliefs(index);
     const crowd = engine.playback?.kind === 'crowd';
-    const showValues = options.layer !== 'plain' && !crowd && !brush;
+    const bare = engine.hidesValues(brush);
+    const showValues = options.layer !== 'plain' && !crowd && !bare;
     const trained = engine.countShown(index) > 0;
-    const V = agent.values();
+    // Traces come and go at every step: no gliding there, or they would never be seen.
+    const traces = options.layer === 'trace' ? agent.traces?.() : null;
+    const V = traces ?? agent.values();
     const live = (s: number) => !'#GH'.includes(env.tile(s));
     const vs = valueScale(V, live);
     const pi = agent.policy();
-    const ease = 1 - Math.exp(-delta * 7);
+    const ease = 1 - Math.exp(-delta * (traces ? 25 : 7));
     if (heightsRef.current?.length !== nStates) heightsRef.current = new Float32Array(nStates).fill(BASE);
     const heights = heightsRef.current;
     let moving = false;
@@ -225,7 +228,7 @@ function World({ engine, index, options, accent, brush, onHover }: Props) {
     if (tops.current.instanceColor) tops.current.instanceColor.needsUpdate = true;
 
     // Agents: one orb while training or watching, a hundred for a crowd.
-    const markers = brush ? [] : engine.markers(index);
+    const markers = bare ? [] : engine.markers(index);
     const many = crowd;
     const heightAt = (row: number, col: number) => {
       const s = Math.round(row) * cols + Math.round(col);
@@ -254,7 +257,7 @@ function World({ engine, index, options, accent, brush, onHover }: Props) {
     if (orbs.current.instanceColor) orbs.current.instanceColor.needsUpdate = true;
 
     // Trail of the last episode, just above the tiles.
-    const paths = crowd || brush || !options.trail ? [] : engine.trails(index);
+    const paths = crowd || bare || !options.trail ? [] : engine.trails(index);
     trails.forEach((trail, k) => {
       const path = paths[k] ?? [];
       // Side by side in the corridors a team shares, instead of one on top of the other.
@@ -292,19 +295,20 @@ function World({ engine, index, options, accent, brush, onHover }: Props) {
 
   return (
     <group>
-      <instancedMesh ref={tiles} args={[undefined, undefined, nStates]} onPointerMove={pick} onPointerDown={pick}>
+      <instancedMesh ref={tiles} frustumCulled={false} args={[undefined, undefined, nStates]} onPointerMove={pick} onPointerDown={pick}>
         <boxGeometry args={[1, 1, 1]} />
         <meshStandardMaterial roughness={0.45} metalness={0.25} />
       </instancedMesh>
-      <instancedMesh ref={tops} args={[undefined, undefined, nStates]} raycast={() => null}>
+      <instancedMesh ref={tops} frustumCulled={false} args={[undefined, undefined, nStates]} raycast={() => null}>
         <planeGeometry args={[1, 1]} />
         <meshBasicMaterial map={tileFace()} alphaTest={0.5} toneMapped={false} />
       </instancedMesh>
-      <instancedMesh ref={arrows} args={[undefined, undefined, nStates * 5]} raycast={() => null}>
+      <instancedMesh ref={arrows} frustumCulled={false} args={[undefined, undefined, nStates * 5]} raycast={() => null}>
         <coneGeometry args={[0.09, 0.26, 10]} />
         <meshBasicMaterial toneMapped={false} />
       </instancedMesh>
-      <instancedMesh ref={orbs} args={[undefined, undefined, CROWD * nAgents]} raycast={() => null}>
+      <Thoughts engine={engine} index={index} heights={heightsRef} />
+      <instancedMesh ref={orbs} frustumCulled={false} args={[undefined, undefined, CROWD * nAgents]} raycast={() => null}>
         <sphereGeometry args={[1, 20, 14]} />
         <meshBasicMaterial toneMapped={false} />
       </instancedMesh>
@@ -334,6 +338,95 @@ function World({ engine, index, options, accent, brush, onHover }: Props) {
       {starts.map((s, i) => (
         <Frame key={s} position={pos(...env.toCell(s))} color={team ? TEAM[i % TEAM.length] : C.frost} heights={heightsRef} state={s} />
       ))}
+    </group>
+  );
+}
+
+/** Most branches of a search tree worth drawing. */
+const BRANCHES = 700;
+const LEVEL = 0.3;
+/** Branches that appear every millisecond when a new tree is shown. */
+const GROWTH = 1.6;
+
+/**
+ * The futures an agent is imagining, over the board: every node hangs above the
+ * cell it stands for, higher the further ahead it is. Bright branches are the
+ * ones the search keeps coming back to.
+ */
+function Thoughts({ engine, index, heights }: { engine: LabEngine; index: number; heights: React.RefObject<Float32Array | null> }) {
+  const lines = useRef<THREE.LineSegments>(null);
+  const dots = useRef<THREE.Points>(null);
+  const geometry = useMemo(() => {
+    const make = (n: number) => {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3 * n), 3));
+      g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(3 * n), 3));
+      return g;
+    };
+    return { lines: make(2 * BRANCHES), dots: make(BRANCHES) };
+  }, []);
+
+  const born = useRef<{ root: unknown; at: number }>({ root: null, at: 0 });
+
+  useFrame(({ invalidate }) => {
+    if (!lines.current || !dots.current) return;
+    const root = engine.tree(index);
+    if (born.current.root !== root) born.current = { root, at: performance.now() };
+    // Following it move by move, the tree grows in front of you; faster than that, it is just there.
+    const age = performance.now() - born.current.at;
+    const most = Math.min(BRANCHES, 4 + age * GROWTH);
+    if (root && most < BRANCHES) invalidate();
+    let n = 0;
+    if (root) {
+      const { env } = engine.panes[index];
+      const [L, D] = [lines.current.geometry.attributes, dots.current.geometry.attributes] as Record<string, THREE.BufferAttribute>[];
+      const ground = (heights.current?.[root.state] ?? BASE) + 0.45;
+      // Nodes of the same cell and depth fan out a little, by the action that led there.
+      const place = (state: number, depth: number, a: number): [number, number, number] => {
+        const [r, c] = env.toCell(state);
+        const off = depth ? 0.13 : 0;
+        return [c - (env.cols - 1) / 2 + MOVES[a][1] * off, ground + depth * LEVEL, r - (env.rows - 1) / 2 + MOVES[a][0] * off];
+      };
+      // The most visited first, so what does not fit is what matters least.
+      const queue = [{ node: root, depth: 0, at: place(root.state, 0, 0) }];
+      while (queue.length && n < most) {
+        let k = 0;
+        for (let i = 1; i < queue.length; i++) if (queue[i].node.visits > queue[k].node.visits) k = i;
+        const { node, depth, at } = queue.splice(k, 1)[0];
+        node.edges.forEach((edge, a) => {
+          for (const child of edge.next.values()) {
+            if (n >= most) return;
+            const to = place(child.state, depth + 1, a);
+            const share = Math.sqrt(child.visits / Math.max(1, root.visits));
+            const [r, g, b] = light(ramp(0.35 + 0.65 * share), 0.3 + 2.4 * share);
+            L.position.setXYZ(2 * n, ...at);
+            L.position.setXYZ(2 * n + 1, ...to);
+            L.color.setXYZ(2 * n, r, g, b);
+            L.color.setXYZ(2 * n + 1, r, g, b);
+            D.position.setXYZ(n, ...to);
+            const gold = env.tile(child.state) === 'G';
+            const [dr, dg, db] = gold ? light(C.gold, 0.5 + share) : [r * 1.4, g * 1.4, b * 1.4];
+            D.color.setXYZ(n, dr, dg, db);
+            n++;
+            if (child.visits > 1) queue.push({ node: child, depth: depth + 1, at: to });
+          }
+        });
+      }
+      for (const attr of [L.position, L.color, D.position, D.color]) attr.needsUpdate = true;
+    }
+    lines.current.geometry.setDrawRange(0, 2 * n);
+    dots.current.geometry.setDrawRange(0, n);
+  });
+
+  const look = { vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false };
+  return (
+    <group>
+      <lineSegments ref={lines} geometry={geometry.lines} frustumCulled={false} raycast={() => null}>
+        <lineBasicMaterial {...look} />
+      </lineSegments>
+      <points ref={dots} geometry={geometry.dots} frustumCulled={false} raycast={() => null}>
+        <pointsMaterial {...look} size={0.13} sizeAttenuation />
+      </points>
     </group>
   );
 }

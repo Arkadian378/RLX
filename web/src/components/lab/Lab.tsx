@@ -286,7 +286,7 @@ function PaneHud({ engine, index }: { engine: LabEngine; index: number }) {
   const accent = accentOf(pane.info.id, index < engine.panes.length - 1);
   const crowd = engine.playback?.kind === 'crowd';
   const score = crowd ? engine.score(index) : null;
-  const last = tr.returns[tr.returns.length - 1];
+  const last = tr.returns.last;
   let status = tr.count === 0 ? 'untrained' : engine.running ? 'learning' : 'paused';
   if (tr.planning && tr.converged) status = 'converged';
   else if (tr.planning && tr.done) status = 'step limit';

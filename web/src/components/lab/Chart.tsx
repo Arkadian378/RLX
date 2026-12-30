@@ -5,49 +5,36 @@
  * (bright). With two agents both curves share the vertical scale, so their
  * heights can be compared directly.
  */
+import { Curve } from '@/rl/curve';
 import { css, fmt, type RGB } from './colors';
 
 export interface Series {
   label: string;
   color: RGB;
-  values: number[];
+  values: Curve | readonly number[];
 }
 
 const W = 640;
 const H = 220;
 const PAD = { l: 52, r: 12, t: 12, b: 26 };
-const MAX_POINTS = 320;
 
-/** Mean of each bucket, so thousands of episodes still draw as a few hundred points. */
-function downsample(values: number[]): { x: number; y: number }[] {
-  const n = values.length;
-  if (n <= MAX_POINTS) return values.map((y, i) => ({ x: i, y }));
-  const size = n / MAX_POINTS;
-  const out = [];
-  for (let b = 0; b < MAX_POINTS; b++) {
-    const lo = Math.floor(b * size);
-    const hi = Math.max(lo + 1, Math.floor((b + 1) * size));
-    let sum = 0;
-    for (let i = lo; i < hi; i++) sum += values[i];
-    out.push({ x: (lo + hi - 1) / 2, y: sum / (hi - lo) });
-  }
-  return out;
-}
+type Point = { x: number; y: number };
 
-function movingAverage(values: number[], window: number): number[] {
-  const out: number[] = [];
+/** Mean of the last `window` points, for each point. */
+function movingAverage(points: Point[], window: number): Point[] {
   let sum = 0;
-  for (let i = 0; i < values.length; i++) {
-    sum += values[i];
-    if (i >= window) sum -= values[i - window];
-    out.push(sum / Math.min(i + 1, window));
-  }
-  return out;
+  return points.map(({ x, y }, i) => {
+    sum += y;
+    if (i >= window) sum -= points[i - window].y;
+    return { x, y: sum / Math.min(i + 1, window) };
+  });
 }
 
 export default function Chart({ series, unit, title }: { series: Series[]; unit: string; title: string }) {
+  const curves = series.map((s) => ({ ...s, points: (s.values instanceof Curve ? s.values : Curve.of(s.values)).points() }));
   const n = Math.max(1, ...series.map((s) => s.values.length));
-  const all = series.flatMap((s) => s.values);
+  // A few hundred points per curve, however long the training: safe to spread.
+  const all = curves.flatMap((s) => s.points.map((p) => p.y));
   let lo = all.length ? Math.min(...all) : 0;
   let hi = all.length ? Math.max(...all) : 1;
   if (hi - lo < 1e-9) {
@@ -56,8 +43,7 @@ export default function Chart({ series, unit, title }: { series: Series[]; unit:
   }
   const X = (i: number) => PAD.l + ((W - PAD.l - PAD.r) * i) / Math.max(1, n - 1);
   const Y = (v: number) => PAD.t + ((H - PAD.t - PAD.b) * (hi - v)) / (hi - lo);
-  const window = Math.max(1, Math.round(n / 25));
-  const path = (pts: { x: number; y: number }[]) => pts.map((p, i) => `${i ? 'L' : 'M'}${X(p.x).toFixed(1)},${Y(p.y).toFixed(1)}`).join('');
+  const path = (pts: Point[]) => pts.map((p, i) => `${i ? 'L' : 'M'}${X(p.x).toFixed(1)},${Y(p.y).toFixed(1)}`).join('');
 
   return (
     <figure className="w-full">
@@ -86,12 +72,12 @@ export default function Chart({ series, unit, title }: { series: Series[]; unit:
         <text x={(W + PAD.l) / 2} y={H - 6} textAnchor="middle" className="fill-steel font-mono" fontSize={10}>
           {all.length ? `${n} ${unit}${n === 1 ? '' : 's'}` : `no ${unit}s yet`}
         </text>
-        {series.map((s) =>
-          s.values.length ? (
+        {curves.map((s) =>
+          s.points.length ? (
             <g key={s.label}>
-              <path d={path(downsample(s.values))} fill="none" stroke={css(s.color, 0.22)} strokeWidth={1} />
+              <path d={path(s.points)} fill="none" stroke={css(s.color, 0.22)} strokeWidth={1} />
               <path
-                d={path(downsample(movingAverage(s.values, window)))}
+                d={path(movingAverage(s.points, Math.max(1, Math.round(s.points.length / 25))))}
                 fill="none"
                 stroke={css(s.color)}
                 strokeWidth={2}

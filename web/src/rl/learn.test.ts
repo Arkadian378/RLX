@@ -17,7 +17,6 @@ import { Trainer } from './trainer';
 
 const close = (got: number, want: number, what = 'value') =>
   assert.ok(Math.abs(got - want) < 1e-9, `${what}: got ${got}, want ${want}`);
-const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
 
 function trained(algo: string, envId: string, episodes: number, params = {}, seed = 0) {
   const env = makeEnv(envId, seed);
@@ -105,7 +104,7 @@ describe('results from the book', () => {
   it('CliffWalking: SARSA is safe, Q-learning is optimal (Example 6.6)', () => {
     const run = (algo: string) => {
       const { trainer } = trained(algo, 'cliffwalking', 500, { alpha: 0.5 });
-      return { greedy: trainer.rollout().ret, online: mean(trainer.returns.slice(-100)) };
+      return { greedy: trainer.rollout().ret, online: trainer.returns.recent(100) };
     };
     const sarsa = run('sarsa');
     const q = run('q_learning');
@@ -120,7 +119,7 @@ describe('results from the book', () => {
       const env = new GridEnv({ layout: maze, rewards: { step: 0, goal: 1 }, maxSteps: 2000 }, 0);
       const trainer = new Trainer(env, makeAgent('dyna_q', env, { planningSteps }, 0), 0);
       trainer.runEpisodes(10);
-      return trainer.lengths.slice(1).reduce((a, b) => a + b);
+      return trainer.lengths.points().slice(1).reduce((sum, { y }) => sum + y, 0);
     };
     const [without, withPlanning] = [steps(0), steps(20)];
     assert.ok(withPlanning < without / 3, `${withPlanning} vs ${without}`);

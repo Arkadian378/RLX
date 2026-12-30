@@ -7,6 +7,7 @@
  * once per frame to watch every move, thousands of times to train fast.
  */
 import { Agent, PlanningAgent } from './agent';
+import { Curve } from './curve';
 import type { GridEnv } from './grid';
 
 export interface Rollout {
@@ -32,8 +33,8 @@ export function rollout(env: GridEnv, agent: Agent, greedy = true): Rollout {
 /** What every training loop offers the page, for one agent or for a team. */
 export abstract class TrainLoop {
   /** Return of every finished episode (learning) or greedy return per step (planning). */
-  returns: number[] = [];
-  lengths: number[] = [];
+  returns = new Curve();
+  lengths = new Curve();
   totalSteps = 0;
   readonly planning: boolean = false;
   converged = false;
@@ -166,7 +167,7 @@ export class Trainer extends TrainLoop {
         for (let i = 0; i < this.evalEpisodes; i++) total += rollout(this.evalEnv, agent).ret;
         this.returns.push(total / this.evalEpisodes);
       } else {
-        this.returns.push(this.returns[this.returns.length - 1]);
+        this.returns.push(this.returns.last ?? 0);
       }
     }
     return true;

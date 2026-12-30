@@ -69,6 +69,30 @@ export const ENV_PRESETS: EnvPreset[] = [
       maxSteps: 500,
     },
   },
+  {
+    id: 'blocking',
+    label: 'Blocking maze',
+    description: 'Sutton & Barto Example 8.2. After 1000 steps the gap on the right closes, and another opens on the left.',
+    config: {
+      name: 'Blocking maze',
+      layout: ['........G', '.........', '.........', '########.', '.........', '...S.....'],
+      rewards: { step: 0, goal: 1 },
+      maxSteps: 500,
+      change: { after: 1000, layout: ['........G', '.........', '.........', '.########', '.........', '...S.....'] },
+    },
+  },
+  {
+    id: 'shortcut',
+    label: 'Shortcut maze',
+    description: 'Sutton & Barto Example 8.3. After 3000 steps a shorter way opens on the right. The old one still works: will the agent ever notice?',
+    config: {
+      name: 'Shortcut maze',
+      layout: ['........G', '.........', '.........', '.########', '.........', '...S.....'],
+      rewards: { step: 0, goal: 1 },
+      maxSteps: 500,
+      change: { after: 3000, layout: ['........G', '.........', '.........', '.#######.', '.........', '...S.....'] },
+    },
+  },
 ];
 
 /** Worlds for several agents (see team.ts): the first S goes with the first G, reading row by row, and so on. */

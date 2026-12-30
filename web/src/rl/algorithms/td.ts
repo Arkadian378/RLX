@@ -55,12 +55,15 @@ export class Sarsa extends TabularAgent {
     const { state: s, action: a, reward: r, next: s2 } = t;
     let target = r;
     if (!t.terminated) {
-      const a2 = super.act(s2); // A_{t+1}, with the same epsilon-greedy rule
-      this.nextAction = a2;
-      this.nextState = s2;
-      target += this.gamma * this.Q[s2][a2];
+      target += this.gamma * this.Q[s2][this.choose(s2)];
     }
     this.Q[s][a] += this.alpha * (target - this.Q[s][a]);
+  }
+
+  /** Pick A_{t+1}, with the same epsilon-greedy rule, and promise to take it. */
+  protected choose(s2: number): number {
+    this.nextState = s2;
+    return (this.nextAction = super.act(s2));
   }
 }
 

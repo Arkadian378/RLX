@@ -9,6 +9,7 @@ import type { TabularAgent } from './agent';
 import { BanditTestbed, EpsilonGreedy, GradientBandit, UCB, runTestbed, type BanditAgent } from './algorithms/bandits';
 import { MonteCarloControl } from './algorithms/mc';
 import { NStepSarsa } from './algorithms/nstep';
+import { SarsaLambda } from './algorithms/traces';
 import { ExpectedSarsa, QLearning, Sarsa } from './algorithms/td';
 import { makeEnv } from './envs';
 import { GridEnv } from './grid';
@@ -17,6 +18,8 @@ import { Trainer } from './trainer';
 
 const close = (got: number, want: number, what = 'value') =>
   assert.ok(Math.abs(got - want) < 1e-9, `${what}: got ${got}, want ${want}`);
+
+const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
 
 function trained(algo: string, envId: string, episodes: number, params = {}, seed = 0) {
   const env = makeEnv(envId, seed);
@@ -27,12 +30,63 @@ function trained(algo: string, envId: string, episodes: number, params = {}, see
 }
 
 describe('learning at all', () => {
-  for (const { id } of ALGORITHMS.filter((a) => a.kind === 'online')) {
+  for (const { id } of ALGORITHMS.filter((a) => a.kind === 'online' && a.id !== 'mcts')) {
     it(`${id} finds the shortest path in GridWorld`, () => {
       const { trainer } = trained(id, 'gridworld', 500, { gamma: 0.95 });
       assert.equal(trainer.rollout().ret, 3); // 8 steps: 10 - 7
     });
   }
+});
+
+describe('eligibility traces', () => {
+  const run = (algo: string, params: object) => (trained(algo, 'cliffwalking', 60, { epsilon: 0.2, alpha: 0.4, ...params }).agent as TabularAgent).Q;
+
+  it('with lambda = 0 are the one-step method, number for number', () => {
+    assert.deepEqual(run('sarsa_lambda', { lambda: 0 }), run('sarsa', {}));
+  });
+
+  it('teach the whole path at once', () => {
+    // 0 -> 1 -> 2 -> end, reward only at the end: every pair gets its share of the one error.
+    const agent = new SarsaLambda(3, 2, { gamma: 0.5, alpha: 1, epsilon: 0, lambda: 0.8, replacing: 1 }, 0);
+    feed(agent, [[0, 0, 0, 1], [1, 0, 0, 2], [2, 0, 8, 2]]);
+    close(agent.Q[2][0], 8);
+    close(agent.Q[1][0], 8 * 0.4);
+    close(agent.Q[0][0], 8 * 0.4 ** 2);
+  });
+
+  it('add up or start again when an action is repeated', () => {
+    for (const [replacing, trace] of [[1, 1], [0, 1.5]] as const) {
+      const agent = new SarsaLambda(1, 2, { gamma: 1, alpha: 0, epsilon: 0, lambda: 0.5, replacing }, 0);
+      const step = { state: 0, action: 0, reward: 0, next: 0, terminated: false, truncated: false };
+      agent.beginEpisode(0);
+      agent.observe(step);
+      agent.observe(step);
+      close(agent.E[0][0], trace * 0.5); // already faded once
+    }
+  });
+});
+
+describe('worlds that change', () => {
+  const after = (algo: string, world: string, steps: number, seed: number) => {
+    const env = makeEnv(world, seed);
+    const trainer = new Trainer(env, makeAgent(algo, env, { alpha: 0.5, planningSteps: 20 }, seed), seed);
+    while (trainer.totalSteps < steps) trainer.step();
+    return trainer.rollout().states.length - 1;
+  };
+  it('Dyna-Q+ finds the shortcut that Dyna-Q never sees (S&B Example 8.3)', () => {
+    const seeds = [0, 1, 2, 3, 4];
+    assert.ok(seeds.every((s) => after('dyna_q', 'shortcut', 8000, s) === 16));
+    assert.ok(seeds.filter((s) => after('dyna_q_plus', 'shortcut', 8000, s) < 16).length >= 4);
+  });
+  it('Dyna-Q finds the way round when its path is blocked', () => assert.equal(after('dyna_q', 'blocking', 8000, 0), 16));
+});
+
+describe('planning at decision time', () => {
+  const steps = (simulations: number) => mean([0, 1, 2, 3, 4, 5].map((seed) => trained('mcts', 'gridworld', 2, { simulations }, seed).trainer.lengths.recent()));
+  it('MCTS learns nothing in advance, and thinks better when it thinks longer', () => {
+    const [short, long] = [steps(10), steps(400)];
+    assert.ok(long < 14 && long < short / 2, `${short} steps with 10 simulations, ${long} with 400`);
+  });
 });
 
 /** Play a fixed episode into an agent: steps are [s, a, r, s']. */

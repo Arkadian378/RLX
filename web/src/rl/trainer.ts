@@ -7,6 +7,7 @@
  * once per frame to watch every move, thousands of times to train fast.
  */
 import { Agent, PlanningAgent } from './agent';
+import { MCTS } from './algorithms/mcts';
 import { Curve } from './curve';
 import type { GridEnv } from './grid';
 
@@ -37,6 +38,8 @@ export abstract class TrainLoop {
   lengths = new Curve();
   totalSteps = 0;
   readonly planning: boolean = false;
+  /** One step takes long enough to look at the clock after each: a sweep, or a tree search. */
+  protected slow = false;
   converged = false;
   /** Largest change in V of the last planning step. */
   delta = Infinity;
@@ -68,8 +71,8 @@ export abstract class TrainLoop {
     let i = 0;
     while (ended < maxEpisodes && !this.done) {
       if (this.step()) ended++;
-      // Reading the clock is not free: check it every 8 steps (a planning step is a lot of work by itself).
-      if ((this.planning || (++i & 7) === 0) && performance.now() > end) break;
+      // Reading the clock is not free: check it every 8 steps, unless a step is a lot of work by itself.
+      if ((this.slow || (++i & 7) === 0) && performance.now() > end) break;
     }
     return ended;
   }
@@ -80,6 +83,7 @@ export class Trainer extends TrainLoop {
   readonly agent: Agent;
   /** A second copy of the world, so watching an agent never disturbs its training. */
   readonly evalEnv: GridEnv;
+  private evalVersion = 0;
   readonly planning: boolean;
 
   // ------------------------------------------------------- learning agents
@@ -104,6 +108,7 @@ export class Trainer extends TrainLoop {
     this.env = env;
     this.agent = agent;
     this.planning = agent instanceof PlanningAgent;
+    this.slow = this.planning || agent instanceof MCTS;
     this.evalEnv = env.clone(seed === undefined ? undefined : seed + 7919);
     if (seed !== undefined) env.reset(seed);
   }
@@ -179,6 +184,10 @@ export class Trainer extends TrainLoop {
 
   /** A greedy episode in the evaluation copy of the world, for "watch" and crowds. */
   rollout(greedy = true): Rollout {
+    if (this.evalVersion !== this.env.version) {
+      this.evalEnv.become(this.env); // the world has changed
+      this.evalVersion = this.env.version;
+    }
     return rollout(this.evalEnv, this.agent, greedy);
   }
 }

@@ -60,20 +60,27 @@ export interface GridConfig {
   /** Step limit per episode (truncation); null for none. */
   maxSteps?: number | null;
   name?: string;
+  /** A world that does not stay the same: after this many steps the map becomes another (same size). */
+  change?: { after: number; layout: readonly string[] };
 }
 
 export class GridEnv {
-  readonly layout: readonly string[];
+  layout: readonly string[];
   readonly rows: number;
   readonly cols: number;
-  readonly rewards: GridRewards;
-  readonly slip: number;
+  rewards: GridRewards;
+  slip: number;
   readonly maxSteps: number | null;
   readonly name: string;
   readonly nStates: number;
   readonly nActions = 4;
-  readonly starts: number[];
-  readonly P: Outcome[][][];
+  starts: number[] = [];
+  P: Outcome[][][] = [];
+  private readonly change: GridConfig['change'];
+  /** Steps taken since it was made, over all the episodes. */
+  private age = 0;
+  /** How many times it has changed. */
+  version = 0;
 
   state = 0;
   t = 0;
@@ -88,6 +95,12 @@ export class GridEnv {
     this.maxSteps = config.maxSteps === undefined ? 200 : config.maxSteps;
     this.name = config.name ?? 'Custom grid';
     this.nStates = this.rows * this.cols;
+    this.change = config.change;
+    this.build();
+    this.rng = new Rng(seed);
+  }
+
+  private build(): void {
     this.starts = [];
     for (let s = 0; s < this.nStates; s++) if (this.tile(s) === 'S') this.starts.push(s);
     if (this.starts.length === 0) throw new Error("The layout needs a start cell 'S'.");
@@ -95,7 +108,22 @@ export class GridEnv {
     for (let s = 0; s < this.nStates; s++) {
       this.P.push(ACTIONS.map((_, a) => this.outcomes(s, a)));
     }
-    this.rng = new Rng(seed);
+  }
+
+  /**
+   * Change the rules under the agent's feet: another map of the same size, other
+   * rewards, another slip. Whoever learned the old world has to notice by itself.
+   */
+  become({ layout, rewards, slip }: Pick<GridConfig, 'rewards' | 'slip'> & { layout: readonly string[] }): void {
+    const next = parseLayout(layout);
+    if (next.length !== this.rows || next[0].length !== this.cols) throw new Error('A world can change, but not its size.');
+    this.layout = next;
+    this.rewards = { ...this.rewards, ...rewards };
+    this.slip = slip ?? this.slip;
+    this.version++;
+    this.build();
+    // Somebody standing where a wall has just come up starts again.
+    if (this.tile(this.state) === '#') this.state = this.starts[0];
   }
 
   /** The same world with its own random stream. */
@@ -131,6 +159,7 @@ export class GridEnv {
   }
 
   step(action: number): StepResult {
+    if (this.change && this.age++ === this.change.after) this.become(this.change);
     const outcomes = this.P[this.state][action];
     const o = outcomes.length === 1 ? outcomes[0] : outcomes[this.rng.categorical(outcomes.map((x) => x.p))];
     this.state = o.next;

@@ -63,6 +63,10 @@ export abstract class Agent {
   qValues(): Float64Array[] | null {
     return null;
   }
+  /** Eligibility of every state (its most eligible action), if the agent keeps traces. */
+  traces(): Float64Array | null {
+    return null;
+  }
   /** The networks it learns with, if any, and what they are given for a state. */
   networks(): NetworkInfo[] {
     return [];

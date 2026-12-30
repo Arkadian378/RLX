@@ -9,17 +9,20 @@ import type { GridEnv } from './grid';
 import type { TeamAgent, TeamEnv } from './team';
 import { A2C } from './algorithms/a2c';
 import { DQN, DoubleDQN } from './algorithms/dqn';
-import { DynaQ } from './algorithms/dyna';
+import { DynaQ, DynaQPlus } from './algorithms/dyna';
 import { PolicyEvaluation, PolicyIteration, ValueIteration } from './algorithms/dp';
 import { IndependentQLearning } from './algorithms/iql';
 import { MAPPO } from './algorithms/mappo';
 import { MonteCarloControl } from './algorithms/mc';
+import { MCTS } from './algorithms/mcts';
 import { NStepSarsa } from './algorithms/nstep';
 import { PPO } from './algorithms/ppo';
 import { QMIX } from './algorithms/qmix';
+import { PrioritizedSweeping } from './algorithms/sweeping';
 import { RandomAgent } from './algorithms/random';
 import { Reinforce } from './algorithms/reinforce';
 import { ExpectedSarsa, QLearning, Sarsa } from './algorithms/td';
+import { SarsaLambda, WatkinsQ } from './algorithms/traces';
 import { VDN } from './algorithms/vdn';
 
 /** `team`: several agents learning in the same world (see team.ts). */
@@ -56,6 +59,7 @@ export const FAMILIES: FamilyInfo[] = [
   { id: 'td', label: 'Temporal-difference learning', chapter: 'S&B ch. 6' },
   { id: 'nstep', label: 'n-step bootstrapping', chapter: 'S&B ch. 7' },
   { id: 'planning', label: 'Planning and learning', chapter: 'S&B ch. 8' },
+  { id: 'traces', label: 'Eligibility traces', chapter: 'S&B ch. 12' },
   { id: 'deep', label: 'Deep reinforcement learning', chapter: 'S&B ch. 13 and research papers' },
   { id: 'marl', label: 'Multi-agent reinforcement learning', chapter: 'Research papers' },
 ];
@@ -95,6 +99,18 @@ const alpha = (d = 0.1): ParamSpec => ({
 const epsilon = (d = 0.1): ParamSpec => ({
   key: 'epsilon', label: 'exploration', symbol: '\\varepsilon', min: 0, max: 1, step: 0.01, default: d,
   hint: 'Probability of a random action instead of the best known one.',
+});
+
+const traceParams = (a: number): ParamSpec[] => [
+  gamma(),
+  alpha(a),
+  epsilon(),
+  { key: 'lambda', label: 'trace decay', symbol: '\\lambda', min: 0, max: 1, step: 0.01, default: 0.9, hint: 'How slowly the trace fades. 0: only the last action learns. 1: the whole episode does.' },
+  { key: 'replacing', label: 'replacing traces', symbol: 'E', min: 0, max: 1, step: 1, default: 1, hint: '1: taking an action again sets its trace back to 1. 0: it adds up.' },
+];
+const planningSteps = (d: number): ParamSpec => ({
+  key: 'planningSteps', label: 'planning steps', symbol: 'n', min: 0, max: 100, step: 1, default: d,
+  hint: 'Replayed updates per real step. 0 is plain Q-learning.',
 });
 
 const lr = (d = 1e-3): ParamSpec => ({
@@ -285,13 +301,91 @@ export const ALGORITHMS: AlgorithmInfo[] = [
       gamma(0.95),
       alpha(),
       epsilon(),
-      {
-        key: 'planningSteps', label: 'planning steps', symbol: 'n', min: 0, max: 100, step: 1, default: 10,
-        hint: 'Replayed updates per real step. 0 is plain Q-learning.',
-      },
+      planningSteps(10),
     ],
     defaultEnv: 'gridworld',
     make: tabular(DynaQ),
+  },
+  {
+    id: 'dyna_q_plus',
+    name: 'Dyna-Q+',
+    family: 'planning',
+    reference: 'S&B 8.3',
+    kind: 'online',
+    unit: 'episode',
+    summary: 'Dyna-Q with curiosity: what has not been tried for a long time is worth trying again.',
+    rule: '\\text{replayed reward} = r + \\kappa\\sqrt{\\tau(s,a)}',
+    params: [
+      gamma(0.95),
+      alpha(0.5),
+      epsilon(),
+      planningSteps(20),
+      { key: 'kappa', label: 'curiosity', symbol: '\\kappa', min: 0, max: 0.01, step: 0.0001, default: 0.0005, hint: 'Bonus for the time since a pair was last tried. 0 is Dyna-Q.' },
+    ],
+    defaultEnv: 'shortcut',
+    make: tabular(DynaQPlus),
+  },
+  {
+    id: 'prioritized_sweeping',
+    name: 'Prioritized sweeping',
+    family: 'planning',
+    reference: 'S&B 8.4',
+    kind: 'online',
+    unit: 'episode',
+    summary: 'Replay first what is most wrong, then whatever leads to it: good news runs backwards.',
+    rule: 'P = \\big|\\,r + \\gamma \\max_a Q(s\',a) - Q(s,a)\\,\\big| > \\theta \\;\\Rightarrow\\; \\text{queue } (s,a) \\text{ with priority } P',
+    params: [
+      gamma(0.95),
+      alpha(0.5),
+      epsilon(),
+      planningSteps(10),
+      { key: 'theta', label: 'threshold', symbol: '\\theta', min: 1e-5, max: 1, step: 1e-5, default: 1e-3, log: true, hint: 'Errors smaller than this are not worth an update.' },
+    ],
+    defaultEnv: 'gridworld',
+    make: tabular(PrioritizedSweeping),
+  },
+  {
+    id: 'mcts',
+    name: 'Monte Carlo Tree Search',
+    family: 'planning',
+    reference: 'S&B 8.11',
+    kind: 'online',
+    unit: 'episode',
+    summary: 'No learning in advance: before every move, imagine many futures and grow a tree of the best ones.',
+    rule: 'A = \\arg\\max_a \\Big[\\,Q(n,a) + c\\,\\sqrt{\\tfrac{\\ln N(n)}{N(n,a)}}\\;\\Big]',
+    params: [
+      gamma(0.95),
+      { key: 'simulations', label: 'simulations', symbol: 'n', min: 1, max: 1000, step: 1, default: 200, hint: 'Futures imagined before every move.' },
+      { key: 'c', label: 'exploration', symbol: 'c', min: 0, max: 3, step: 0.05, default: 0.7, hint: 'Weight of the bonus for branches looked at little. 0: only follow what looks good now.' },
+    ],
+    defaultEnv: 'gridworld',
+    make: onGrid(MCTS),
+  },
+  {
+    id: 'sarsa_lambda',
+    name: 'SARSA(λ)',
+    family: 'traces',
+    reference: 'S&B 12.7',
+    kind: 'online',
+    unit: 'episode',
+    summary: 'Every step leaves a fading trace, and each new reward teaches the whole trail behind the agent.',
+    rule: '\\begin{aligned}\\delta &= R + \\gamma Q(S\',A\') - Q(S,A) \\\\ Q(s,a) &\\leftarrow Q(s,a) + \\alpha\\,\\delta\\,E(s,a) \\quad E(s,a) \\leftarrow \\gamma\\lambda\\,E(s,a)\\end{aligned}',
+    params: traceParams(0.2),
+    defaultEnv: 'gridworld',
+    make: tabular(SarsaLambda),
+  },
+  {
+    id: 'q_lambda',
+    name: 'Q(λ)',
+    family: 'traces',
+    reference: 'S&B 12.10',
+    kind: 'online',
+    unit: 'episode',
+    summary: 'Watkins: traces for Q-learning, cut every time the agent explores.',
+    rule: '\\begin{aligned}\\delta &= R + \\gamma \\max_a Q(S\',a) - Q(S,A) \\\\ E(s,a) &\\leftarrow \\begin{cases}\\gamma\\lambda\\,E(s,a) & \\text{if } A\' \\text{ is greedy} \\\\ 0 & \\text{otherwise}\\end{cases}\\end{aligned}',
+    params: traceParams(0.2),
+    defaultEnv: 'gridworld',
+    make: tabular(WatkinsQ),
   },
   {
     id: 'dqn',

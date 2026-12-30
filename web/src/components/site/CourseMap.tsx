@@ -14,16 +14,16 @@ const H = 600;
 
 /** Where things sit, by hand: each family, then the algorithms around it in registry order. */
 const PLACE: Record<string, { hub: [number, number]; around: [number, number][] }> = {
-  bandits: { hub: [95, 330], around: [[70, 205]] },
-  dp: { hub: [262, 225], around: [[180, 95], [318, 62], [405, 135]] },
-  mc: { hub: [395, 400], around: [[290, 490]] },
-  td: { hub: [560, 270], around: [[520, 135], [640, 95], [710, 185]] },
-  nstep: { hub: [700, 410], around: [[600, 505]] },
-  planning: { hub: [845, 280], around: [[830, 140], [760, 100], [900, 90], [950, 170]] },
-  approx: { hub: [640, 540], around: [[520, 565]] },
-  traces: { hub: [800, 520], around: [[730, 580], [800, 590]] },
-  deep: { hub: [955, 430], around: [[830, 455], [845, 540], [950, 565], [1050, 555], [1070, 465]] },
-  marl: { hub: [1080, 270], around: [[965, 130], [1065, 75], [1150, 160], [1140, 385]] },
+  bandits: { hub: [80, 330], around: [[62, 205]] },
+  dp: { hub: [215, 215], around: [[125, 95], [250, 62], [335, 130]] },
+  mc: { hub: [330, 385], around: [[225, 470]] },
+  td: { hub: [465, 240], around: [[405, 105], [515, 72], [585, 150]] },
+  nstep: { hub: [565, 400], around: [[455, 480]] },
+  planning: { hub: [700, 225], around: [[655, 75], [760, 62], [850, 105], [825, 185]] },
+  approx: { hub: [705, 430], around: [[600, 545]] },
+  traces: { hub: [820, 335], around: [[765, 525], [860, 560]] },
+  deep: { hub: [965, 415], around: [[935, 520], [1010, 548], [1080, 515], [1140, 440], [1090, 365], [925, 305]] },
+  marl: { hub: [1035, 215], around: [[935, 135], [975, 55], [1085, 45], [1160, 120], [1125, 268]] },
 };
 
 interface Node {

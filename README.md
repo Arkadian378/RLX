@@ -23,12 +23,15 @@ npm run dev        # http://localhost:3000
   - its update rule;
   - an explanation, written in `web/content/algorithms/<id>.md`;
   - a lab running on the page.
-- **Lab** (`/lab`): any algorithm on any grid world. You can:
-  - draw your own world;
+- **Lab** (`/lab`): any algorithm, in three kinds of world: grids, teams on a grid, and continuous worlds (Mountain Car, CartPole, Pendulum, Acrobot, a rocket to land). You can:
+  - draw your own grid, even while the agent is learning on it;
   - compare two agents side by side;
-  - watch the greedy policy, or send 100 agents at once;
-  - play the world yourself;
-  - put a team of agents in the same world, each with a home to reach.
+  - watch the greedy policy, or send many agents at once;
+  - play the world yourself, or challenge the agent;
+  - go back in time over the whole training;
+  - run many seeds, or sweep a parameter, on every core of the computer (on grids);
+  - look inside the networks while they learn;
+  - share the whole experiment as a link.
 - **Every hyperparameter is a slider.** It acts on the next update, so you can change γ, α or ε in the middle of training.
 
 | Command (in `web/`) | |

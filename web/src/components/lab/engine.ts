@@ -7,7 +7,8 @@
  * React components subscribe to `version`, which moves at most ~20 times a
  * second, so the page re-renders only as often as text and charts need.
  */
-import type { Params } from '@/rl/agent';
+import type { NetworkInfo, Params } from '@/rl/agent';
+import type { Features } from '@/rl/nn';
 import { ENV_PRESETS, getPreset } from '@/rl/envs';
 import { ACTIONS, GridEnv, type GridRewards, type Tile } from '@/rl/grid';
 import { defaultParams, getAlgorithm, makeAgent, makeTeamAgent, type AlgorithmInfo } from '@/rl/registry';
@@ -21,6 +22,8 @@ const WATCH_STEP_MS = 140;
 const CROWD_STEP_MS = 90;
 /** How long the marker takes to glide to the next cell when the visitor plays. */
 const GLIDE_MS = 110;
+/** How long the networks stay on each step when they go over the last episode. */
+const THINK_MS = 420;
 const NOTIFY_MS = 50;
 /** How long the film of a whole training lasts when it is played back. */
 const REPLAY_MS = 9000;
@@ -198,6 +201,7 @@ export class LabEngine {
     const shoot = () => ({
       stills: Array.from({ length: trainer instanceof TeamTrainer ? trainer.env.nAgents : 1 }, (_, i) => still(this.beliefsNow(pane, i))),
       trails: trainer instanceof TeamTrainer ? trainer.lastEpisode : [trainer.lastEpisode],
+      weights: trainer.agent.networks().map(({ net }) => Float32Array.from(net.theta)),
     });
     trainer.onEpisode = () => film.record(trainer.count, shoot);
     trainer.onEpisode();
@@ -670,6 +674,42 @@ export class LabEngine {
         return rows.every((q) => q !== null) ? rows : null;
       },
     };
+  }
+
+  // ------------------------------------------------------------ inside the networks
+  networks(index: number): NetworkInfo[] {
+    return this.panes[index].trainer.agent.networks();
+  }
+
+  /** The weights of a network as they are on screen: now, or in the frame the time machine is on. */
+  weights(index: number, network: number): ArrayLike<number> {
+    return this.past(index)?.weights[network] ?? this.networks(index)[network].net.theta;
+  }
+
+  /**
+   * The cells the networks are looking at: where the agents are while you can
+   * follow them, otherwise a slow walk along the last episode.
+   */
+  attention(index: number, now = performance.now()): number[] {
+    const { env, trainer } = this.panes[index];
+    if (this.rewind === null && (this.stepping || this.playback?.kind === 'watch' || this.play)) {
+      const seen = this.markers(index, now).filter((m) => !m.you);
+      if (seen.length) return seen.map((m) => env.toState(Math.round(m.row), Math.round(m.col)));
+    }
+    const walk = this.past(index)?.trails ?? (trainer instanceof TeamTrainer ? trainer.lastEpisode : [trainer.lastEpisode]);
+    const steps = Math.max(0, ...walk.map((path) => path.length));
+    if (!steps) return trainer instanceof TeamTrainer ? trainer.env.starts : [env.starts[0]];
+    // The last state is over: nobody chooses anything there.
+    const at = Math.floor(now / THINK_MS) % Math.max(1, steps - 1);
+    return walk.map((path) => path[Math.min(at, path.length - 1)]);
+  }
+
+  /** What a network is given when the agents are in `cells`. */
+  inputOf(index: number, { of }: NetworkInfo, cells: readonly number[]): Features {
+    const { trainer } = this.panes[index];
+    if (!(trainer instanceof TeamTrainer)) return trainer.agent.perceive(cells[0]);
+    const view = look(trainer.env, cells);
+    return of === 'state' ? view.state : view.obs[of ?? 0];
   }
 
   /** Names of the actions, in the order of a row of Q. */

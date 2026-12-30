@@ -34,6 +34,11 @@ const GridView3D = dynamic(() => import('./GridView3D'), {
 
 const GRID_ALGOS = [RANDOM_BASELINE, ...ALGORITHMS.filter((a) => a.kind === 'online' || a.kind === 'planning')];
 const TEAM_ALGOS = ALGORITHMS.filter((a) => a.kind === 'team');
+const NetworkView = dynamic(() => import('./NetworkView'), {
+  ssr: false,
+  loading: () => <div className="grid h-80 place-items-center font-mono text-xs text-steel">Opening the network…</div>,
+});
+
 const TILE_NAMES: Record<Tile, string> = { S: 'start', '.': 'floor', '#': 'wall', G: 'goal', H: 'hole', C: 'cliff' };
 
 /** During a challenge: the bare world, and nothing the agent knows. */
@@ -224,8 +229,11 @@ export default function Lab({ algorithm, env, team }: LabProps) {
 
 /** What the training looks like in numbers: this run, many runs, or one parameter at a time. */
 function Analysis({ engine }: { engine: LabEngine }) {
-  const [tab, setTab] = useState<'run' | 'seeds' | 'sweep'>('run');
-  const main = engine.panes[engine.panes.length - 1];
+  const last = engine.panes.length - 1;
+  const main = engine.panes[last];
+  const deep = engine.networks(last).length > 0;
+  const [chosen, setTab] = useState<'run' | 'seeds' | 'sweep' | 'inside'>('run');
+  const tab = chosen === 'inside' && !deep ? 'run' : chosen;
   // A study belongs to the agents it was started for.
   const agents = engine.panes.map((p) => p.info.id).join('+');
   return (
@@ -236,6 +244,7 @@ function Analysis({ engine }: { engine: LabEngine }) {
           ['run', 'This run'],
           ['seeds', 'Many seeds'],
           ['sweep', 'Sweep a parameter'],
+          ...(deep ? ([['inside', 'Inside the network']] as const) : []),
         ]}
         onChange={setTab}
       />
@@ -250,6 +259,8 @@ function Analysis({ engine }: { engine: LabEngine }) {
             values: p.trainer.returns,
           }))}
         />
+      ) : tab === 'inside' ? (
+        <NetworkView engine={engine} index={last} />
       ) : (
         <StudyPanel key={`${tab}/${agents}`} engine={engine} mode={tab} />
       )}

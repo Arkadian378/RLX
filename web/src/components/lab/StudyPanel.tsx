@@ -199,7 +199,10 @@ function SeedsChart({ run, groups, episodes, unit }: { run: Study; groups: Group
     const dev = at.map(deviation);
     return { ...g, curves, mid, lo: mid.map((m, k) => m - dev[k]), hi: mid.map((m, k) => m + dev[k]) };
   });
-  const { Y, grid } = useAxis(data.flatMap((d) => [...d.lo, ...d.hi]));
+  // The first episodes are often terrible: a few of them must not flatten everything that follows.
+  const lows = data.flatMap((d) => d.lo).sort((a, b) => a - b);
+  const floor = lows[Math.floor(lows.length * 0.05)] ?? 0;
+  const { Y, grid } = useAxis(data.flatMap((d) => [...d.lo, ...d.hi]).filter((v) => v >= floor));
   const n = Math.max(2, ...data.map((d) => d.mid.length));
   const X = (i: number) => PAD.l + ((W - PAD.l - PAD.r) * i) / (n - 1);
   return (

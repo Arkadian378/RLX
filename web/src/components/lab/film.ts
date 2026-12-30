@@ -23,6 +23,8 @@ export interface Frame {
   stills: Still[];
   /** The path of the episode that had just ended, one per agent. */
   trails: number[][];
+  /** The weights of its networks, in the order the agent lists them. */
+  weights: Float32Array[];
 }
 
 export class Film {

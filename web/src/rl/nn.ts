@@ -47,7 +47,10 @@ export class MLP {
   private t = 0;
 
   /** `sizes` = [inputs, ...hidden, outputs]. */
-  constructor(sizes: readonly number[], rng: Rng) {
+  constructor(
+    readonly sizes: readonly number[],
+    rng: Rng,
+  ) {
     let n = 0;
     for (let l = 0; l + 1 < sizes.length; l++) {
       const [nIn, nOut] = [sizes[l], sizes[l + 1]];
@@ -138,6 +141,11 @@ export class MLP {
     grad.fill(0);
   }
 
+  /** What every layer gave in the last `forward`: how much each unit is on. For the pictures. */
+  get units(): readonly Float64Array[] {
+    return this.out;
+  }
+
   copyFrom(other: MLP): void {
     this.theta.set(other.theta);
   }
@@ -179,6 +187,8 @@ export function policyGradient(pi: Float64Array, a: number, weight: number, beta
 export class ReplayBuffer<T> {
   private items: T[] = [];
   private at = 0;
+  /** The last minibatch drawn, for the pictures. */
+  drawn: T[] = [];
 
   constructor(readonly capacity: number) {}
 
@@ -191,9 +201,14 @@ export class ReplayBuffer<T> {
     this.at = (this.at + 1) % this.capacity;
   }
 
+  /** Everything it holds, in no useful order. */
+  get all(): readonly T[] {
+    return this.items;
+  }
+
   /** `n` items, uniformly at random (with replacement). */
   sample(n: number, rng: Rng): T[] {
-    return Array.from({ length: n }, () => this.items[rng.int(this.items.length)]);
+    return (this.drawn = Array.from({ length: n }, () => this.items[rng.int(this.items.length)]));
   }
 }
 

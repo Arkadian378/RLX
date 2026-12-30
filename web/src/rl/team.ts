@@ -21,7 +21,7 @@
  */
 import { GridEnv, MOVES, type GridConfig } from './grid';
 import type { Features } from './nn';
-import type { Params } from './agent';
+import type { NetworkInfo, Params } from './agent';
 import { Rng } from './random';
 import { TrainLoop, type Rollout } from './trainer';
 
@@ -138,6 +138,21 @@ export class TeamEnv {
     return on;
   }
 
+  /** The names of the inputs of `observation` and of `state`, in order. */
+  inputNames(): { obs: string[]; state: string[] } {
+    const { rows, cols } = this.grid;
+    const cell = [...Array.from({ length: rows }, (_, r) => `row ${r}`), ...Array.from({ length: cols }, (_, c) => `column ${c}`)];
+    const near = Array.from({ length: VIEW * VIEW }, (_, k) => {
+      const [dr, dc] = [Math.floor(k / VIEW) - SIGHT, (k % VIEW) - SIGHT];
+      const where = [dr && `${Math.abs(dr)} ${dr < 0 ? 'up' : 'down'}`, dc && `${Math.abs(dc)} ${dc < 0 ? 'left' : 'right'}`].filter(Boolean);
+      return where.join(', ') || 'here';
+    });
+    return {
+      obs: [...cell, ...Array.from({ length: this.nAgents - 1 }, (_, j) => near.map((n) => `mate${this.nAgents > 2 ? ` ${j + 1}` : ''} ${n}`)).flat()],
+      state: Array.from({ length: this.nAgents }, (_, i) => [...cell, 'home'].map((n) => `agent ${i + 1} ${n}`)).flat(),
+    };
+  }
+
   /** The whole truth: the row and column of every agent, and who is home. */
   state(cells: readonly number[] = this.cells): Features {
     const { rows, cols } = this.grid;
@@ -176,6 +191,8 @@ export abstract class TeamAgent {
   readonly nAgents: number;
   readonly nActions: number;
   readonly rng: Rng;
+  /** What the inputs of its networks are called. */
+  protected readonly inputs: { obs: string[]; state: string[] };
 
   constructor(
     env: TeamEnv,
@@ -185,6 +202,7 @@ export abstract class TeamAgent {
     this.nAgents = env.nAgents;
     this.nActions = env.nActions;
     this.rng = new Rng(seed);
+    this.inputs = env.inputNames();
   }
 
   /** The action of agent i, from what agent i sees. */
@@ -201,6 +219,10 @@ export abstract class TeamAgent {
   abstract valueOf(i: number, obs: Features, state: Features): number;
   qOf(_i: number, _obs: Features): Float64Array | null {
     return null;
+  }
+  /** The networks it learns with, if any. */
+  networks(): NetworkInfo[] {
+    return [];
   }
 }
 

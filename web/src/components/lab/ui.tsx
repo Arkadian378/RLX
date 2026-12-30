@@ -87,7 +87,7 @@ export function Chip({ children, active, onClick, title }: { children: React.Rea
 
 export function Segmented<T extends string>({ value, options, onChange, icon }: { value: T; options: readonly (readonly [T, string])[]; onChange: (v: T) => void; icon?: React.ReactNode }) {
   return (
-    <div className="flex items-center rounded-md border border-line bg-ink/60 p-0.5" role="group">
+    <div className="flex w-fit items-center rounded-md border border-line bg-ink/60 p-0.5" role="group">
       {icon && <span className="px-1.5 text-steel">{icon}</span>}
       {options.map(([v, label]) => (
         <button

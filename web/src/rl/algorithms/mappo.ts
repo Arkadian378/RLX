@@ -11,10 +11,10 @@
  *
  * Seen by this critic the others are not noise any more: it knows where they are.
  */
-import type { Params } from '../agent';
+import type { NetworkInfo, Params } from '../agent';
 import { HIDDEN, MLP, gae, normalised, policyGradient, shuffled, softmax, type Features } from '../nn';
 import { argmaxRandom } from '../random';
-import { TeamAgent, sum, type TeamEnv, type TeamTransition } from '../team';
+import { TEAM_ACTIONS, TeamAgent, sum, type TeamEnv, type TeamTransition } from '../team';
 import { clippedWeight } from './ppo';
 
 const MINIBATCH = 32;
@@ -30,6 +30,13 @@ export class MAPPO extends TeamAgent {
     super(env, params, seed);
     this.actors = env.homes.map(() => new MLP([env.obsSize, ...HIDDEN, env.nActions], this.rng));
     this.critic = new MLP([env.stateSize, ...HIDDEN, 1], this.rng);
+  }
+
+  networks(): NetworkInfo[] {
+    return [
+      ...this.actors.map((net, i): NetworkInfo => ({ name: `policy ${i + 1}`, net, inputs: this.inputs.obs, outputs: [...TEAM_ACTIONS], of: i })),
+      { name: 'critic', net: this.critic, inputs: this.inputs.state, outputs: ['V'], of: 'state' },
+    ];
   }
 
   policyOf(i: number, obs: Features): Float64Array {

@@ -12,6 +12,7 @@
  * a slider moved in the middle of training takes effect on the next update.
  */
 import type { GridEnv } from './grid';
+import type { Features, MLP, ReplayBuffer } from './nn';
 import { Rng, argmaxRandom } from './random';
 
 export interface Transition {
@@ -24,6 +25,16 @@ export interface Transition {
 }
 
 export type Params = Record<string, number>;
+
+/** A network inside an agent, with the names of what goes in and what comes out: for the pictures. */
+export interface NetworkInfo {
+  name: string;
+  net: MLP;
+  inputs: string[];
+  outputs: string[];
+  /** In a team: whose network it is, or 'state' when it reads the full state. */
+  of?: number | 'state';
+}
 
 export abstract class Agent {
   readonly nStates: number;
@@ -52,6 +63,15 @@ export abstract class Agent {
   qValues(): Float64Array[] | null {
     return null;
   }
+  /** The networks it learns with, if any, and what they are given for a state. */
+  networks(): NetworkInfo[] {
+    return [];
+  }
+  perceive(_state: number): Features {
+    return [];
+  }
+  /** Its replay buffer, if it has one. */
+  readonly memory: ReplayBuffer<Transition> | null = null;
 }
 
 /** The epsilon-greedy policy of one row of Q; tied best actions share the greedy mass. */

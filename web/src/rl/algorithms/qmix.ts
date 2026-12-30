@@ -14,7 +14,7 @@
  *
  * which is why W1 and w2 go through an absolute value.
  */
-import type { Params } from '../agent';
+import type { NetworkInfo, Params } from '../agent';
 import { MLP, type Features } from '../nn';
 import type { TeamEnv } from '../team';
 import { VDN } from './vdn';
@@ -106,6 +106,17 @@ export class QMIX extends VDN {
   protected sync(): void {
     super.sync();
     this.targetMixer?.hyper.copyFrom(this.mixer.hyper); // not there yet when VDN's constructor calls this
+  }
+
+  networks(): NetworkInfo[] {
+    const [n, k] = [this.nAgents, EMBED];
+    const outputs = [
+      ...Array.from({ length: n * k }, (_, j) => `W1: agent ${Math.floor(j / k) + 1} to unit ${(j % k) + 1}`),
+      ...Array.from({ length: k }, (_, j) => `b1: unit ${j + 1}`),
+      ...Array.from({ length: k }, (_, j) => `w2: unit ${j + 1}`),
+      'b2',
+    ];
+    return [...super.networks(), { name: 'mixer', net: this.mixer.hyper, inputs: this.inputs.state, outputs, of: 'state' }];
   }
 
   protected stepMixer(): void {

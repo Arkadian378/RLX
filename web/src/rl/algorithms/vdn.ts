@@ -17,10 +17,10 @@
  * QMIX only changes how the Q_i are put together: it overrides `mix`,
  * `mixBackward`, `sync` and `stepMixer`.
  */
-import { epsilonGreedy, type Params } from '../agent';
+import { epsilonGreedy, type NetworkInfo, type Params } from '../agent';
 import { HIDDEN, MLP, ReplayBuffer, largest, type Features } from '../nn';
 import { argmaxRandom } from '../random';
-import { TeamAgent, sum, type TeamEnv, type TeamTransition } from '../team';
+import { TEAM_ACTIONS, TeamAgent, sum, type TeamEnv, type TeamTransition } from '../team';
 import { clip } from './dqn';
 
 const CAPACITY = 10_000;
@@ -91,6 +91,10 @@ export class VDN extends TeamAgent {
 
   qOf(i: number, obs: Features): Float64Array {
     return this.nets[i].forward(obs);
+  }
+
+  networks(): NetworkInfo[] {
+    return this.nets.map((net, i) => ({ name: `Q ${i + 1}`, net, inputs: this.inputs.obs, outputs: [...TEAM_ACTIONS], of: i }));
   }
 
   policyOf(i: number, obs: Features): Float64Array {

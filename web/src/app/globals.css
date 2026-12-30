@@ -266,3 +266,11 @@ input[type='range'].slider::-moz-range-thumb {
 .verdict {
   animation: verdict 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
 }
+
+/* A run of a study joining the others. */
+@keyframes thread {
+  from { opacity: 0; }
+}
+.thread {
+  animation: thread 0.5s ease-out both;
+}

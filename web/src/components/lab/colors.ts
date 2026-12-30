@@ -34,6 +34,9 @@ export const C = {
 /** The agents of a team, in order: their marker, their path, and the mark on their start and their goal. */
 export const TEAM: RGB[] = [C.flare, C.frost, C.ice];
 
+/** The colour of a learner: steel for the random baseline, frost for the one compared with, flare for the main one. */
+export const accentOf = (algoId: string, rival: boolean): RGB => (algoId === 'random' ? C.steel : rival ? C.frost : C.flare);
+
 export const css = ([r, g, b]: RGB, a = 1) => `rgba(${r | 0}, ${g | 0}, ${b | 0}, ${a})`;
 export const mix = (a: RGB, b: RGB, t: number): RGB => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 

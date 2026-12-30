@@ -15,13 +15,14 @@ import { TILES, type Tile } from '@/rl/grid';
 import { ALGORITHMS, RANDOM_BASELINE, getAlgorithm } from '@/rl/registry';
 import { SIGHT } from '@/rl/team';
 import Chart from './Chart';
-import { C, TEAM, css, fmt, type RGB } from './colors';
+import { TEAM, accentOf, css, fmt } from './colors';
 import { LabEngine } from './engine';
 import GridView2D from './GridView2D';
 import ParamSlider from './ParamSlider';
 import PlayPad from './PlayPad';
 import { decode, encode, snapshot } from './share';
 import ShareButton from './ShareButton';
+import StudyPanel from './StudyPanel';
 import Transport from './Transport';
 import { Btn, Chip, NumberField, Section, Segmented, Toggle } from './ui';
 import { DEFAULT_VIEW, type ViewOptions } from './view';
@@ -40,8 +41,6 @@ const SECRET: Record<ViewOptions['dim'], ViewOptions> = {
   '2d': { ...DEFAULT_VIEW, dim: '2d', layer: 'plain', arrows: false },
   '3d': { ...DEFAULT_VIEW, layer: 'plain', arrows: false },
 };
-
-const accentOf = (algoId: string, rival: boolean): RGB => (algoId === 'random' ? C.steel : rival ? C.frost : C.flare);
 
 interface LabProps {
   /** Fix the main algorithm (an algorithm's card). Free when omitted (/lab). */
@@ -79,7 +78,6 @@ export default function Lab({ algorithm, env, team }: LabProps) {
   const [hover, setHover] = useState<{ pane: number; state: number } | null>(null);
 
   const comparing = engine.panes.length === 2;
-  const main = engine.panes[engine.panes.length - 1];
   const editing = brush !== null;
 
   const onHover = useCallback((pane: number) => (state: number | null) => setHover(state === null ? null : { pane, state }), []);
@@ -216,24 +214,48 @@ export default function Lab({ algorithm, env, team }: LabProps) {
 
         <Transport engine={engine} />
 
-        <div className="panel p-4">
-          <Chart
-            title={main.trainer.planning ? 'Greedy-policy return per step (mean of 10 rollouts)' : engine.team ? 'Team return per episode' : 'Return per episode'}
-            unit={main.info.unit}
-            cursor={engine.rewind === null ? null : engine.countShown(engine.panes.length - 1)}
-            series={engine.panes.map((p, i) => ({
-              label: p.info.name,
-              color: accentOf(p.info.id, i < engine.panes.length - 1),
-              values: p.trainer.returns,
-            }))}
-          />
-        </div>
+        <Analysis engine={engine} />
       </section>
     </div>
   );
 }
 
 // ------------------------------------------------------------------ pieces
+
+/** What the training looks like in numbers: this run, many runs, or one parameter at a time. */
+function Analysis({ engine }: { engine: LabEngine }) {
+  const [tab, setTab] = useState<'run' | 'seeds' | 'sweep'>('run');
+  const main = engine.panes[engine.panes.length - 1];
+  // A study belongs to the agents it was started for.
+  const agents = engine.panes.map((p) => p.info.id).join('+');
+  return (
+    <div className="panel space-y-4 p-4">
+      <Segmented
+        value={tab}
+        options={[
+          ['run', 'This run'],
+          ['seeds', 'Many seeds'],
+          ['sweep', 'Sweep a parameter'],
+        ]}
+        onChange={setTab}
+      />
+      {tab === 'run' ? (
+        <Chart
+          title={main.trainer.planning ? 'Greedy-policy return per step (mean of 10 rollouts)' : engine.team ? 'Team return per episode' : 'Return per episode'}
+          unit={main.info.unit}
+          cursor={engine.rewind === null ? null : engine.countShown(engine.panes.length - 1)}
+          series={engine.panes.map((p, i) => ({
+            label: p.info.name,
+            color: accentOf(p.info.id, i < engine.panes.length - 1),
+            values: p.trainer.returns,
+          }))}
+        />
+      ) : (
+        <StudyPanel key={`${tab}/${agents}`} engine={engine} mode={tab} />
+      )}
+    </div>
+  );
+}
 
 function PaneHud({ engine, index }: { engine: LabEngine; index: number }) {
   const pane = engine.panes[index];

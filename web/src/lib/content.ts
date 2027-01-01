@@ -1,5 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { LESSONS } from '@/rl/registry';
+import { parseQuiz, type Question } from './quiz';
 
 /**
  * The explanation of an algorithm, from `content/algorithms/<id>.md`.
@@ -15,3 +17,12 @@ export async function explanation(id: string): Promise<string | null> {
     return null;
   }
 }
+
+/** The questions of a lesson. A mistake in the file stops the build and says where it is; no file means no quiz. */
+export async function quizOf(id: string): Promise<Question[]> {
+  const source = await readFile(path.join(process.cwd(), 'content', 'quizzes', `${id}.md`), 'utf8').catch(() => '');
+  return parseQuiz(id, source);
+}
+
+/** Every question of the course, in its order. */
+export const allQuestions = async (): Promise<Question[]> => (await Promise.all(LESSONS.map((l) => quizOf(l.id)))).flat();

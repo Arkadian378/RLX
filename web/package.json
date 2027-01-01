@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --import tsx --test src/rl/reference.test.ts src/rl/learn.test.ts src/rl/deep.test.ts src/rl/control.test.ts src/rl/continuous.test.ts src/rl/prediction.test.ts src/rl/matrix.test.ts src/rl/team.test.ts src/rl/curve.test.ts src/components/lab/film.test.ts src/components/lab/share.test.ts src/components/lab/study.test.ts src/components/lab/link-values.test.ts src/lib/missions.test.ts src/lib/progress.test.ts",
+    "test": "node --import tsx --test src/rl/reference.test.ts src/rl/learn.test.ts src/rl/deep.test.ts src/rl/control.test.ts src/rl/continuous.test.ts src/rl/prediction.test.ts src/rl/matrix.test.ts src/rl/team.test.ts src/rl/curve.test.ts src/components/lab/film.test.ts src/components/lab/share.test.ts src/components/lab/study.test.ts src/components/lab/link-values.test.ts src/lib/missions.test.ts src/lib/progress.test.ts src/lib/quiz.test.ts",
     "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {

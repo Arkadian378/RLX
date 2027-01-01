@@ -1,10 +1,9 @@
 import type { Metadata } from 'next';
 import FreeLab from '@/components/lab/FreeLab';
+import { preview } from '@/lib/site';
 
-export const metadata: Metadata = {
-  title: 'Lab',
-  description: 'Any algorithm, any world: build your own grid in 2D or 3D and compare agents side by side.',
-};
+const DESCRIPTION = 'Any algorithm, any world: build your own grid in 2D or 3D and compare agents side by side.';
+export const metadata: Metadata = { title: 'Lab', description: DESCRIPTION, ...preview('Lab · RLX', DESCRIPTION) };
 
 export default function LabPage() {
   return (

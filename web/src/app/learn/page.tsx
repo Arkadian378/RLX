@@ -2,13 +2,11 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ChapterMark, JourneyPanel, LessonMarks } from '@/components/journey/Journey';
 import Tex from '@/components/site/Tex';
-import { SITE } from '@/lib/site';
+import { SITE, preview } from '@/lib/site';
 import { FAMILIES, LESSONS } from '@/rl/registry';
 
-export const metadata: Metadata = {
-  title: 'Learn',
-  description: 'From bandits to multi-agent RL, in the order of Sutton & Barto, with a live lab for every algorithm built so far.',
-};
+const DESCRIPTION = 'From bandits to multi-agent RL, in the order of Sutton & Barto, with a live lab for every algorithm built so far.';
+export const metadata: Metadata = { title: 'Learn', description: DESCRIPTION, ...preview('Learn · RLX', DESCRIPTION) };
 
 export default function LearnPage() {
   return (

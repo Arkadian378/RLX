@@ -4,7 +4,7 @@ import 'katex/dist/katex.min.css';
 import './globals.css';
 import Header from '@/components/site/Header';
 import Footer from '@/components/site/Footer';
-import { SITE } from '@/lib/site';
+import { SITE, preview } from '@/lib/site';
 
 const sans = Mona_Sans({ variable: '--font-mona', subsets: ['latin'] });
 const mono = JetBrains_Mono({ variable: '--font-jetbrains', subsets: ['latin'] });
@@ -14,7 +14,8 @@ export const metadata: Metadata = {
   title: { default: `${SITE.name} · ${SITE.tagline}`, template: `%s · ${SITE.name}` },
   description: SITE.description,
   authors: [{ name: SITE.author }],
-  openGraph: { title: `${SITE.name} · ${SITE.tagline}`, description: SITE.description, type: 'website' },
+  metadataBase: new URL(SITE.url),
+  ...preview(`${SITE.name} · ${SITE.tagline}`, SITE.description),
 };
 
 export const viewport: Viewport = { themeColor: '#0F1219' };

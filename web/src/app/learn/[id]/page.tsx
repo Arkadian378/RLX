@@ -9,7 +9,7 @@ import Markdown from '@/components/site/Markdown';
 import Tex from '@/components/site/Tex';
 import { explanation, quizOf } from '@/lib/content';
 import { paperUrl } from '@/lib/papers';
-import { SITE, sourceUrl } from '@/lib/site';
+import { SITE, preview, sourceUrl } from '@/lib/site';
 import { ALGORITHMS, FAMILIES, LESSONS } from '@/rl/registry';
 
 /** Where each algorithm lives in the repository: Python (null when there is only the TypeScript), then TypeScript. Upcoming ones have no code yet. */
@@ -60,7 +60,7 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: PageProps<'/learn/[id]'>): Promise<Metadata> {
   const { id } = await params;
   const info = LESSONS.find((a) => a.id === id);
-  return info ? { title: info.name, description: info.summary } : {};
+  return info ? { title: info.name, description: info.summary, ...preview(info.name, info.summary, id) } : {};
 }
 
 export default async function AlgorithmPage({ params }: PageProps<'/learn/[id]'>) {

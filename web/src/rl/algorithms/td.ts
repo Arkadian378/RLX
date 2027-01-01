@@ -1,7 +1,8 @@
 /**
- * One-step TD control: SARSA, Q-learning, Expected SARSA (S&B 6.4-6.6).
+ * One-step TD control: SARSA, Q-learning, Expected SARSA (S&B 6.4-6.6) and
+ * Double Q-learning (6.7).
  *
- * All three nudge one entry of Q toward a target after every step:
+ * They all nudge one entry of Q toward a target after every step:
  *
  *     Q(s, a) <- Q(s, a) + alpha * (target - Q(s, a))
  *
@@ -14,7 +15,8 @@
  * If the episode really ended (terminated) the future is worth 0. If it was
  * only cut by the step limit (truncated) we keep bootstrapping.
  */
-import { TabularAgent, type Transition } from '../agent';
+import { TabularAgent, type Params, type Transition } from '../agent';
+import { argmaxRandom } from '../random';
 
 export class QLearning extends TabularAgent {
   observe(t: Transition): void {
@@ -78,5 +80,33 @@ export class ExpectedSarsa extends TabularAgent {
     }
     const target = r + this.gamma * future;
     this.Q[s][a] += this.alpha * (target - this.Q[s][a]);
+  }
+}
+
+/**
+ * The max of noisy estimates is too high on average. Double Q-learning learns two
+ * tables from different steps (S&B 6.7): at every step a coin decides which one
+ * learns; that one picks the best next action, the other says what it is worth.
+ *
+ *     Q1(s, a) <- Q1(s, a) + alpha * (r + gamma * Q2(s', argmax_a Q1(s', a)) - Q1(s, a))
+ *
+ * The agent acts on their mean, which is also what the views show.
+ */
+export class DoubleQLearning extends TabularAgent {
+  readonly tables: [Float64Array[], Float64Array[]];
+
+  constructor(nStates: number, nActions: number, params: Params, seed?: number) {
+    super(nStates, nActions, params, seed);
+    const zeros = () => Array.from({ length: nStates }, () => new Float64Array(nActions));
+    this.tables = [zeros(), zeros()];
+  }
+
+  observe({ state: s, action: a, reward: r, next: s2, terminated }: Transition): void {
+    const coin = this.rng.int(2);
+    const [learner, judge] = [this.tables[coin], this.tables[1 - coin]];
+    const best = argmaxRandom(learner[s2], this.rng);
+    const target = r + (terminated ? 0 : this.gamma * judge[s2][best]);
+    learner[s][a] += this.alpha * (target - learner[s][a]);
+    this.Q[s][a] = (learner[s][a] + judge[s][a]) / 2;
   }
 }

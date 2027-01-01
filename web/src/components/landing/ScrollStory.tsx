@@ -209,7 +209,7 @@ const BEATS: Beat[] = [
     last: true,
     render: () => (
       <>
-        <h2 className={h2}>That was four of <span className="font-sans">{ALGORITHMS.length}</span> algorithms.</h2>
+        <h2 className={h2}>That was four of <span className="font-sans">{ALGORITHMS.filter((a) => a.kind !== 'mdp' && a.kind !== 'matrix').length}</span> algorithms.</h2>
         <p className={body}>Each one has a page with its update rule, an explanation, and a lab where you change its parameters while it learns.</p>
         <div className="mt-9 flex flex-wrap gap-3">
           <Link

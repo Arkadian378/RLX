@@ -188,7 +188,7 @@ export default function PredictionLab({ onError }: { onError?: (td: number) => v
         </div>
 
         <div className="panel p-4">
-          <Chart title={`Error over ${EPISODES} episodes, mean of ${WALKS} walks (the lower the better)`} unit="episode" series={LEARNERS.map((l, i) => ({ label: l.name, color: l.color, values: errors[i] }))} raw />
+          <Chart title={`Error over ${EPISODES} episodes, mean of ${WALKS} walks (the lower the better)`} unit="episode" series={LEARNERS.map((l, i) => ({ label: l.name, color: l.color, values: errors[i].slice(1) }))} raw />
           <p className="mt-2 flex flex-wrap gap-x-6 font-mono text-xs text-steel">
             {LEARNERS.map((l, i) => (
               <span key={l.method}>

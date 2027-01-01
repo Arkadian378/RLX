@@ -71,7 +71,11 @@ export function encode(s: Shared): string {
 export function decode(hash: string): Shared | null {
   const q = new URLSearchParams(hash.replace(/^#/, ''));
   if (![...q.keys()].length) return null;
-  const known = (id: string | null) => (id && getAlgorithm(id)?.kind !== 'bandit' ? getAlgorithm(id)?.id : undefined);
+  /** Only who can live in a lab with an engine: not the bandits, nor the lessons with a lab of their own. */
+  const known = (id: string | null) => {
+    const info = id ? getAlgorithm(id) : undefined;
+    return info && (info.make || info.makeTeam || info.control) ? info.id : undefined;
+  };
   const whole = (key: string, max: number) => {
     const n = Math.floor(Number(q.get(key)));
     return Number.isFinite(n) ? Math.max(0, Math.min(max, n)) : 0;

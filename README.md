@@ -22,7 +22,7 @@ npm run dev        # http://localhost:3000
 - **Learn** (`/learn`): a journey from bandits to multi-agent RL, 32 lessons in the order of Sutton & Barto. Each lesson has:
   - its update rule, and an explanation written in `web/content/algorithms/<id>.md`;
   - a lab running on the page, with a mission: something to reach by training the agent, checked by the lab itself;
-  - a quiz, written in `web/content/quizzes/<id>.md`. Many questions come with an experiment that shows the answer.
+  - a quiz, written in `web/content/quizzes/<id>.md`. Some questions come with an experiment that shows the answer.
 - **Progress**: a lesson is complete with its mission and its quiz. The site remembers where you are, in your browser only: no accounts, no server.
 - **Review** (`/review`): the questions you have answered come back after longer and longer pauses.
 - **Lab** (`/lab`): any algorithm, in three kinds of world: grids, teams on a grid, and continuous worlds (Mountain Car, CartPole, Pendulum, Acrobot, a rocket to land). You can:

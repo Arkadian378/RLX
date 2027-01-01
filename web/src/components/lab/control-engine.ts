@@ -8,11 +8,11 @@
 import type { NetworkInfo, Params } from '@/rl/agent';
 import { ControlTrainer, between, makeControl, type ControlEnv, type Keys } from '@/rl/control';
 import type { Input } from '@/rl/nn';
-import { controlParams, getAlgorithm, makeControlAgent, type AlgorithmInfo } from '@/rl/registry';
+import { controlParams, getAlgorithm, livesIn, makeControlAgent, type AlgorithmInfo } from '@/rl/registry';
 import { C, accentOf, type RGB } from './colors';
 import { Film } from './film';
 import type { Insight, Memories, WorldMap } from './insight';
-import { Player } from './player';
+import { Player, type Mission } from './player';
 import { paramsFor, type Shared } from './share';
 
 /** Side of the value landscape, in points. */
@@ -49,7 +49,8 @@ interface Actor {
   state: Float64Array;
   /** Where the clock is between the two. */
   part: number;
-  action: number;
+  /** Null before the first move. */
+  action: number | null;
   ret: number;
   over: 'well' | 'badly' | 'time' | null;
   /** Seconds since it was over. */
@@ -80,8 +81,9 @@ export class ControlEngine extends Player<ControlPane> implements Insight {
   private rehearsals: Actor[] = [];
   private replayClock = 0;
 
-  constructor(worldId: string, algoIds: string[], seed = 0) {
+  constructor(worldId: string, algoIds: string[], seed = 0, mission: Mission | null = null) {
     super();
+    this.mission = mission;
     this.speed = 4; // episodes are hundreds of steps long
     this.worldId = worldId;
     this.env = makeControl(worldId);
@@ -92,7 +94,7 @@ export class ControlEngine extends Player<ControlPane> implements Insight {
   // ------------------------------------------------------------ building
   private makePane(algoId: string, params?: Params): ControlPane {
     const info = getAlgorithm(algoId)!;
-    const env = makeControl(this.worldId, this.seed);
+    const env = makeControl(this.worldId, this.seed, info.control?.continuous);
     const p = { ...controlParams(info, this.worldId), ...params };
     const agent = makeControlAgent(algoId, env, p, this.seed);
     const trainer = new ControlTrainer(env, agent);
@@ -103,7 +105,7 @@ export class ControlEngine extends Player<ControlPane> implements Insight {
         return { land: pane.land.slice(), episode: trainer.lastEpisode, weights: this.networksOf(pane).map(({ net }) => Float32Array.from(net.theta)) };
       });
     trainer.onEpisode();
-    return pane;
+    return this.challenge(pane);
   }
 
   readonly crowdLabel = `Send ${CROWD} agents`;
@@ -122,7 +124,14 @@ export class ControlEngine extends Player<ControlPane> implements Insight {
     this.notify();
   }
 
+  /** The worlds where every agent of the lab can live. */
+  canLiveIn(worldId: string): boolean {
+    const env = makeControl(worldId);
+    return this.panes.every((p) => livesIn(p.info, env));
+  }
+
   setWorld(id: string) {
+    if (!this.canLiveIn(id)) return;
     this.pause();
     this.live();
     this.tally = { you: 0, agent: 0, draw: 0 };
@@ -136,6 +145,13 @@ export class ControlEngine extends Player<ControlPane> implements Insight {
   setAlgorithm(index: number, id: string) {
     this.pause();
     this.live();
+    const info = getAlgorithm(id)!;
+    if (!livesIn(info, this.env)) {
+      // It needs a world with a single push: everybody moves to the one it knows best.
+      this.worldId = info.control!.defaultEnv;
+      this.env = makeControl(this.worldId);
+      this.panes = this.panes.map((p) => this.makePane(p.info.id));
+    }
     this.panes[index] = this.makePane(id);
     this.notify();
   }
@@ -150,17 +166,18 @@ export class ControlEngine extends Player<ControlPane> implements Insight {
   }
 
   apply(link: Shared, fixed?: string) {
-    const lives = (id: string | undefined) => (id && getAlgorithm(id)?.control ? id : undefined);
+    const world = makeControl(link.controlId ?? this.worldId);
+    const lives = (id: string | undefined) => (id && livesIn(getAlgorithm(id)!, world) ? id : undefined);
+    const main = fixed ?? lives(link.algo) ?? this.main.info.id;
+    if (!lives(main)) return; // a push for a world without one
     this.pause();
     this.live();
-    if (link.controlId) {
-      this.worldId = link.controlId;
-      this.env = makeControl(link.controlId);
-    }
+    this.worldId = world.id;
+    this.env = world;
     this.seed = link.seed;
     const pane = (id: string, params: Params) => this.makePane(id, paramsFor(getAlgorithm(id)!, params));
     const versus = lives(link.versus);
-    this.panes = [...(versus ? [pane(versus, link.versusParams)] : []), pane(fixed ?? lives(link.algo) ?? this.main.info.id, link.params)];
+    this.panes = [...(versus ? [pane(versus, link.versusParams)] : []), pane(main, link.params)];
     if (link.train) this.trainEpisodes(link.train);
     else this.notify();
   }
@@ -204,15 +221,15 @@ export class ControlEngine extends Player<ControlPane> implements Insight {
   }
 
   // ------------------------------------------------------------ who is on stage
-  private actor(color: RGB, act: Actor['act'], seed?: number): Actor {
-    const env = makeControl(this.worldId, seed);
+  private actor(color: RGB, act: Actor['act'], seed?: number, continuous = false): Actor {
+    const env = makeControl(this.worldId, seed, continuous);
     const state = env.reset();
-    return { env, prev: state, state, part: 0, action: -1, ret: 0, over: null, rest: 0, color, act };
+    return { env, prev: state, state, part: 0, action: null, ret: 0, over: null, rest: 0, color, act };
   }
 
   private performer(index: number, seed?: number): Actor {
     // Always the agent of the pane as it is now, even while it keeps learning.
-    return this.actor(this.colorOf(index), (s) => this.panes[index].trainer.agent.act(s, true), seed);
+    return this.actor(this.colorOf(index), (s) => this.panes[index].trainer.agent.act(s, true), seed, this.panes[index].info.control?.continuous);
   }
 
   /** Let an actor live `seconds` of its world. */
@@ -287,7 +304,7 @@ export class ControlEngine extends Player<ControlPane> implements Insight {
 
   /** Everybody to draw, one per lane. */
   bodies(): Body[] {
-    const seen = (a: Actor): Body => ({ state: between(a.env, a.prev, a.state, Math.min(1, a.part)), action: a.over ? -1 : a.action, color: a.color, over: a.over });
+    const seen = (a: Actor): Body => ({ state: between(a.env, a.prev, a.state, Math.min(1, a.part)), action: a.over || a.action === null ? -1 : a.env.nearest(a.action), color: a.color, over: a.over });
     if (this.play) return this.play.rival ? [seen(this.play.rival), seen(this.play.you)] : [seen(this.play.you)];
     if (this.rewind !== null) {
       return this.panes.map((_, i) => {

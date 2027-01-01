@@ -7,6 +7,8 @@
  */
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import dynamic from 'next/dynamic';
+import EngineMission from '@/components/journey/EngineMission';
+import type { LabMission } from '@/lib/missions';
 import { CONTROL_PRESETS } from '@/rl/control';
 import { ALGORITHMS, getAlgorithm } from '@/rl/registry';
 import Chart from './Chart';
@@ -29,9 +31,9 @@ const NetworkView = dynamic(() => import('./NetworkView'), {
 
 const ALGOS = ALGORITHMS.filter((a) => a.control);
 
-export default function ControlLab({ algorithm }: { algorithm?: string }) {
+export default function ControlLab({ algorithm, mission }: { algorithm?: string; mission?: LabMission }) {
   const first = algorithm ?? 'semi_gradient_sarsa';
-  const [engine] = useState(() => new ControlEngine(getAlgorithm(first)!.control!.defaultEnv, [first]));
+  const [engine] = useState(() => new ControlEngine(mission?.world ?? getAlgorithm(first)!.control!.defaultEnv, [first], 0, mission));
   useSyncExternalStore(engine.subscribe, engine.getVersion, engine.getVersion);
   useEffect(() => () => engine.dispose(), [engine]);
   const root = useRef<HTMLDivElement>(null);
@@ -57,7 +59,7 @@ export default function ControlLab({ algorithm }: { algorithm?: string }) {
       <aside className="order-last space-y-4 lg:order-none">
         <Section title="World">
           <div className="flex flex-wrap gap-1.5">
-            {CONTROL_PRESETS.map((p) => (
+            {CONTROL_PRESETS.filter((p) => engine.canLiveIn(p.id)).map((p) => (
               <Chip key={p.id} active={engine.worldId === p.id} onClick={() => engine.setWorld(p.id)} title={p.description}>
                 {p.label}
               </Chip>
@@ -89,7 +91,7 @@ export default function ControlLab({ algorithm }: { algorithm?: string }) {
                 )}
               </div>
               <p className="text-xs text-steel">
-                {pane.info.reference} · {pane.info.kind === 'control' ? 'tiles over the state' : 'a neural network over the state'}
+                {pane.info.reference} · {pane.info.id === 'semi_gradient_sarsa' ? 'tiles over the state' : 'a neural network over the state'}{pane.info.control?.continuous && ', and a push of any strength'}
               </p>
               {pane.info.params.map((spec) => (
                 <ParamSlider key={spec.key} spec={spec} value={pane.params[spec.key]} onChange={(v) => engine.setParam(i, spec.key, v)} />
@@ -104,6 +106,7 @@ export default function ControlLab({ algorithm }: { algorithm?: string }) {
       </aside>
 
       <section className="min-w-0 space-y-4">
+        {mission && algorithm && <EngineMission lesson={algorithm} mission={mission} engine={engine} />}
         <div className="panel overflow-hidden">
           <Hud engine={engine} />
           <div className="viewport h-[46vh] min-h-72 bg-ink" data-live={engine.lively}>

@@ -10,7 +10,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import dynamic from 'next/dynamic';
 import { Box, Pencil, Shuffle } from 'lucide-react';
+import EngineMission from '@/components/journey/EngineMission';
 import { useWebGL } from '@/components/scene/webgl';
+import type { LabMission } from '@/lib/missions';
 import { ENV_PRESETS, TEAM_PRESETS } from '@/rl/envs';
 import { TILES, type Tile } from '@/rl/grid';
 import { ALGORITHMS, RANDOM_BASELINE, getAlgorithm } from '@/rl/registry';
@@ -54,11 +56,13 @@ interface LabProps {
   env?: string;
   /** Free lab only: several agents instead of one. */
   team?: boolean;
+  /** What the lesson asks to reach. */
+  mission?: LabMission;
 }
 
-export default function Lab({ algorithm, env, team }: LabProps) {
+export default function Lab({ algorithm, env, team, mission }: LabProps) {
   const first = algorithm ?? (team ? 'value_decomposition' : 'q_learning');
-  const [engine] = useState(() => new LabEngine(env ?? getAlgorithm(first)?.defaultEnv ?? 'gridworld', [first]));
+  const [engine] = useState(() => new LabEngine(env ?? getAlgorithm(first)?.defaultEnv ?? 'gridworld', [first], 0, mission));
   const presets = engine.team ? TEAM_PRESETS : ENV_PRESETS;
   useSyncExternalStore(engine.subscribe, engine.getVersion, engine.getVersion);
   useEffect(() => () => engine.dispose(), [engine]);
@@ -171,6 +175,7 @@ export default function Lab({ algorithm, env, team }: LabProps) {
 
       {/* ---------------------------------------------------------------- views */}
       <section className="min-w-0 space-y-4">
+        {mission && algorithm && <EngineMission lesson={algorithm} mission={mission} engine={engine} />}
         <div className="panel flex flex-wrap items-center gap-2 px-3 py-2">
           <Segmented
             value={view.dim}

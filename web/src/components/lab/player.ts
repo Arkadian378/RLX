@@ -8,6 +8,7 @@
  */
 import type { Params } from '@/rl/agent';
 import type { AlgorithmInfo } from '@/rl/registry';
+import { Milestone, type Goal } from '@/rl/milestone';
 import type { TrainLoop } from '@/rl/trainer';
 import type { Film } from './film';
 
@@ -34,10 +35,20 @@ export interface BasePane {
   trainer: TrainLoop;
   /** What it believed along the way. */
   film: Film<{ count: number }>;
+  /** What the mission of the lesson asks, when this is its world. */
+  milestone?: Milestone;
+}
+
+/** Something to reach in one world. */
+export interface Mission {
+  world: string;
+  goal: Goal;
 }
 
 export abstract class Player<P extends BasePane = BasePane> {
   panes: P[] = [];
+  abstract worldId: string;
+  protected mission: Mission | null = null;
   seed = 0;
 
   running = false;
@@ -72,6 +83,18 @@ export abstract class Player<P extends BasePane = BasePane> {
   protected abstract again(pane: P): P;
   /** Whatever moves besides the training (an episode played back, the visitor playing). True while something does. */
   protected abstract show(now: number, dt: number): boolean;
+
+  /** Give a new pane the mission, if it is about this world. */
+  protected challenge(pane: P): P {
+    if (this.mission?.world !== this.worldId) return pane;
+    const milestone = (pane.milestone = new Milestone(this.mission.goal));
+    const then = pane.trainer.onEpisode;
+    pane.trainer.onEpisode = () => {
+      milestone.check(pane.trainer, pane.params);
+      then?.();
+    };
+    return pane;
+  }
 
   get main(): P {
     return this.panes[this.panes.length - 1];

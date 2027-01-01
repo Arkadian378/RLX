@@ -14,7 +14,7 @@ import { TEAM_ACTIONS, TeamEnv, TeamTrainer, look } from '@/rl/team';
 import { Trainer, type Rollout } from '@/rl/trainer';
 import { paramsFor, type Shared } from './share';
 import type { Insight, Memories, WorldMap } from './insight';
-import { Player } from './player';
+import { Player, type Mission } from './player';
 import { Film, beliefsIn, still, type Frame } from './film';
 
 export const CROWD = 100;
@@ -117,8 +117,9 @@ export class LabEngine extends Player<Pane> implements Insight {
   /** Several agents in the world instead of one: decided by the algorithms, which are all of the same kind. */
   readonly team: boolean;
 
-  constructor(worldId: string, algoIds: string[], seed = 0) {
+  constructor(worldId: string, algoIds: string[], seed = 0, mission: Mission | null = null) {
     super();
+    this.mission = mission;
     this.team = algoIds.some((id) => getAlgorithm(id)?.kind === 'team');
     this.worldId = worldId;
     this.world = worldFromPreset(worldId);
@@ -139,11 +140,11 @@ export class LabEngine extends Player<Pane> implements Insight {
       const { layout, rewards, maxSteps } = this.world;
       const teamEnv = new TeamEnv({ layout, rewards, maxSteps, name: this.worldId });
       const agent = makeTeamAgent(algoId, teamEnv, p, this.seed);
-      return this.filmed({ info, params: agent.params, env: teamEnv.grid, trainer: new TeamTrainer(teamEnv, agent), playback: null, film: new Film() });
+      return this.challenge(this.filmed({ info, params: agent.params, env: teamEnv.grid, trainer: new TeamTrainer(teamEnv, agent), playback: null, film: new Film() }));
     }
     const env = this.makeEnv(this.seed);
     const agent = makeAgent(algoId, env, p, this.seed);
-    return this.filmed({ info, params: agent.params, env, trainer: new Trainer(env, agent, this.seed), playback: null, film: new Film() });
+    return this.challenge(this.filmed({ info, params: agent.params, env, trainer: new Trainer(env, agent, this.seed), playback: null, film: new Film() }));
   }
 
   get crowdLabel(): string {

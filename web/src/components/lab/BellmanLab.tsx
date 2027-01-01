@@ -108,7 +108,7 @@ export default function BellmanLab({ onRight }: { onRight?: (count: number) => v
   };
 
   return (
-    <div ref={root} className="grid scroll-mt-20 gap-5 lg:grid-cols-[300px_minmax(0,1fr)]">
+    <div ref={root} className="grid scroll-mt-32 gap-5 lg:grid-cols-[300px_minmax(0,1fr)]">
       <aside className="order-last space-y-4 lg:order-none">
         <Section title="The rules of this world">
           {Object.values(SPECS).map((spec) => (

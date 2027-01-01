@@ -2,12 +2,14 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowLeft, ArrowRight, FileCode2, PenLine } from 'lucide-react';
+import LessonQuiz from '@/components/journey/LessonQuiz';
+import LessonSteps from '@/components/journey/LessonSteps';
 import LessonLab from '@/components/lab/LessonLab';
 import Markdown from '@/components/site/Markdown';
 import Tex from '@/components/site/Tex';
-import { explanation } from '@/lib/content';
+import { explanation, quizOf } from '@/lib/content';
 import { paperUrl } from '@/lib/papers';
-import { sourceUrl } from '@/lib/site';
+import { SITE, sourceUrl } from '@/lib/site';
 import { ALGORITHMS, FAMILIES, LESSONS } from '@/rl/registry';
 
 /** Where each algorithm lives in the repository: Python (null when there is only the TypeScript), then TypeScript. Upcoming ones have no code yet. */
@@ -68,14 +70,16 @@ export default async function AlgorithmPage({ params }: PageProps<'/learn/[id]'>
   /** The algorithm behind the lab; missing while the lesson is upcoming. */
   const algorithm = ALGORITHMS.find((a) => a.id === id);
   const family = FAMILIES.find((f) => f.id === info.family);
-  const text = await explanation(id);
+  const [text, questions] = await Promise.all([explanation(id), quizOf(id)]);
   const i = LESSONS.indexOf(info);
   const prev = LESSONS[i - 1];
   const next = LESSONS[i + 1];
   const sources = SOURCES[id];
 
   return (
-    <article className="mx-auto max-w-7xl px-5 py-14">
+    <article>
+      <LessonSteps lesson={id} quiz={questions.length > 0} />
+      <div className="mx-auto max-w-7xl px-5 py-12">
       <Link href="/learn" className="eyebrow flex items-center gap-2 text-steel hover:text-blush">
         <ArrowLeft size={13} /> {family?.label}
       </Link>
@@ -96,18 +100,23 @@ export default async function AlgorithmPage({ params }: PageProps<'/learn/[id]'>
         </div>
       </header>
 
-      <section className={`mt-14 grid gap-10 ${sources ? 'lg:grid-cols-[minmax(0,1fr)_260px]' : ''}`}>
+      <section id="read" className={`mt-14 grid scroll-mt-32 gap-10 ${sources ? 'lg:grid-cols-[minmax(0,1fr)_260px]' : ''}`}>
         <div>
           {text ? (
-            <Markdown source={text} />
+            <>
+              <p className="mb-6 text-sm text-steel">
+                Explained by <span className="text-frost">{SITE.author}</span>
+              </p>
+              <Markdown source={text} />
+            </>
           ) : (
             <div className="panel flex items-start gap-4 border-dashed p-6">
               <PenLine className="mt-0.5 shrink-0 text-blush" size={18} aria-hidden />
               <div>
-                <p className="font-semibold text-frost">The explanation is being written.</p>
+                <p className="font-semibold text-frost">{SITE.author} is writing this explanation.</p>
                 <p className="mt-1 text-sm text-steel">
                   {algorithm
-                    ? 'Meanwhile the lab below is fully working: train the agent, move the sliders, and look at what it believes.'
+                    ? 'Meanwhile the lab and the quiz below are fully working: train the agent, do its mission, then see what you got.'
                     : 'The box above already has its update rule.'}
                 </p>
               </div>
@@ -129,7 +138,7 @@ export default async function AlgorithmPage({ params }: PageProps<'/learn/[id]'>
         )}
       </section>
 
-      <section className="mt-16">
+      <section id="train" className="mt-16 scroll-mt-32">
         <h2 className="mb-6 font-display text-3xl font-semibold tracking-[-0.02em] text-frost">Try it</h2>
         {!algorithm ? (
           <div className="panel p-6">
@@ -146,6 +155,13 @@ export default async function AlgorithmPage({ params }: PageProps<'/learn/[id]'>
           <LessonLab algorithm={algorithm.id} />
         )}
       </section>
+
+      {questions.length > 0 && (
+        <section id="quiz" className="mx-auto mt-20 max-w-3xl scroll-mt-32">
+          <h2 className="mb-6 font-display text-3xl font-semibold tracking-[-0.02em] text-frost">What did you get?</h2>
+          <LessonQuiz lesson={id} questions={questions} />
+        </section>
+      )}
 
       <nav className="mt-20 grid gap-4 border-t border-line pt-8 sm:grid-cols-2">
         {prev ? (
@@ -167,6 +183,7 @@ export default async function AlgorithmPage({ params }: PageProps<'/learn/[id]'>
           </Link>
         )}
       </nav>
+      </div>
     </article>
   );
 }

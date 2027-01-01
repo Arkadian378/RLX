@@ -7,6 +7,7 @@
  */
 import { useState } from 'react';
 import Link from 'next/link';
+import { isComplete, useProgress } from '@/lib/progress';
 import { FAMILIES, LESSONS } from '@/rl/registry';
 
 const W = 1200;
@@ -24,7 +25,7 @@ const PLACE: Record<string, { hub: [number, number]; around: [number, number][] 
   approx: { hub: [700, 445], around: [[605, 555]] },
   traces: { hub: [825, 360], around: [[765, 540], [840, 490]] },
   deep: { hub: [985, 420], around: [[900, 525], [965, 572], [1045, 560], [1115, 578], [1160, 520], [1115, 445], [1090, 365], [905, 290]] },
-  marl: { hub: [1035, 215], around: [[945, 145], [975, 55], [1085, 45], [1160, 120], [1105, 268]] },
+  marl: { hub: [1035, 215], around: [[945, 145], [975, 55], [1085, 45], [1160, 120], [1150, 208]] },
 };
 
 interface Node {
@@ -56,7 +57,7 @@ const EDGES = [
 
 /** Two lines for long names, split at the space nearest the middle. */
 function lines(label: string): string[] {
-  if (label.length < 17) return [label];
+  if (label.length < 16) return [label];
   const spaces = [...label.matchAll(/ /g)].map((m) => m.index);
   const cut = spaces.sort((a, b) => Math.abs(a - label.length / 2) - Math.abs(b - label.length / 2))[0];
   return cut === undefined ? [label] : [label.slice(0, cut), label.slice(cut + 1)];
@@ -64,6 +65,9 @@ function lines(label: string): string[] {
 
 export default function CourseMap() {
   const [over, setOver] = useState<string | null>(null);
+  const lessons = useProgress((s) => s.lessons);
+  /** Gold: a lesson that is complete, and a family when all of its lessons are. */
+  const complete = (n: Node) => LESSONS.filter((l) => (n.order ? l.family === n.family : n.href === `/learn/${l.id}`)).every((l) => isComplete(lessons, l.id));
   const lit = new Set<string>();
   if (over) {
     lit.add(over);
@@ -95,6 +99,7 @@ export default function CourseMap() {
       {NODES.map((n) => {
         const r = n.order ? 17 : 6.5;
         const text = lines(n.label);
+        const gold = !n.soon && complete(n);
         const body = (
           <g
             style={dim(lit.has(n.id))}
@@ -113,12 +118,14 @@ export default function CourseMap() {
                 n.soon
                   ? `fill-ink stroke-[#566175] ${n.order ? '' : 'transition-colors group-hover:fill-flare group-hover:stroke-flare'}`
                   : n.order
-                    ? 'fill-crimson stroke-crimson'
-                    : 'fill-frost stroke-frost transition-colors group-hover:fill-flare group-hover:stroke-flare'
+                    ? gold
+                      ? 'fill-gold stroke-gold'
+                      : 'fill-crimson stroke-crimson'
+                    : `${gold ? 'fill-gold stroke-gold' : 'fill-frost stroke-frost'} transition-colors group-hover:fill-flare group-hover:stroke-flare`
               }
             />
             {n.order && (
-              <text x={n.x} y={n.y + 5} textAnchor="middle" fontSize={14} fontWeight={650} className={n.soon ? 'fill-steel' : 'fill-frost'}>
+              <text x={n.x} y={n.y + 5} textAnchor="middle" fontSize={14} fontWeight={650} className={n.soon ? 'fill-steel' : gold ? 'fill-ink' : 'fill-frost'}>
                 {n.order}
               </text>
             )}

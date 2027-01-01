@@ -99,7 +99,7 @@ export default function Lab({ algorithm, env, team, mission }: LabProps) {
   const View = view.dim === '3d' ? GridView3D : GridView2D;
 
   return (
-    <div ref={root} className="grid scroll-mt-20 gap-5 lg:grid-cols-[300px_minmax(0,1fr)]">
+    <div ref={root} className="grid scroll-mt-32 gap-5 lg:grid-cols-[300px_minmax(0,1fr)]">
       {/* ---------------------------------------------------------------- controls */}
       <aside className="order-last space-y-4 lg:order-none">
         <Section title="World">

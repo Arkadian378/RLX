@@ -165,7 +165,7 @@ export default function BanditLab({ onAverage }: { onAverage?: (best: number) =>
   const hi = Math.max(2.5, ...r.bandit.qStar) + 0.3;
 
   return (
-    <div ref={root} className="scroll-mt-20 space-y-5">
+    <div ref={root} className="scroll-mt-32 space-y-5">
       <div className="panel flex flex-wrap items-center gap-2 p-3">
         <button type="button" onClick={() => setRunning(!running)} disabled={r.t >= 1000} className="flex items-center gap-2 rounded-md border border-crimson bg-crimson px-3 py-2 text-sm font-medium text-frost transition hover:bg-flare disabled:opacity-40">
           {running ? <Pause size={14} /> : <Play size={14} />} {running ? 'Pause' : r.t ? 'Resume' : 'Pull 1000 times'}

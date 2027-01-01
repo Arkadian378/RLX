@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { GoOn } from '@/components/journey/Journey';
 import CourseMap from '@/components/site/CourseMap';
 import ScrollStory from '@/components/landing/ScrollStory';
 import { FAMILIES, LESSONS } from '@/rl/registry';
@@ -14,8 +15,11 @@ export default function Home() {
           From slot machines to many agents.
         </h2>
         <p className="mt-5 max-w-[56ch] text-lg text-steel">
-          The lessons follow Sutton &amp; Barto&apos;s <em>Reinforcement Learning: An Introduction</em>, one page per algorithm. Deep and multi-agent RL follow, from the papers that introduced each method.
+          The lessons follow Sutton &amp; Barto&apos;s <em>Reinforcement Learning: An Introduction</em>, one page per algorithm. Deep and multi-agent RL follow, from the papers that introduced each method. In every one you read, train the agent to do a mission, and answer a few questions.
         </p>
+        <div className="mt-8">
+          <GoOn big />
+        </div>
         <div className="mt-6 hidden lg:block">
           <CourseMap />
         </div>

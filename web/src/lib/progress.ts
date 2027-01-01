@@ -8,6 +8,7 @@
  * back in the review after longer and longer pauses, as in Leitner's boxes: a right answer
  * moves a question one box up, a wrong one sends it back to the first.
  */
+import { useSyncExternalStore } from 'react';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { LESSONS } from '@/rl/registry';
@@ -87,3 +88,14 @@ export function nextLesson(lessons: Lessons, last: string | null): string | null
   const from = Math.max(0, ids.indexOf(last ?? ''));
   return [...ids.slice(from), ...ids.slice(0, from)].find((id) => !isComplete(lessons, id)) ?? null;
 }
+
+/** Questions to ask again by now, of those that still exist. */
+export const dueCards = (cards: Record<string, Card>, now: number): string[] => Object.keys(cards).filter((id) => cards[id].due <= now);
+
+const MINUTE = 60 * 1000;
+const everyMinute = (tell: () => void) => {
+  const t = setInterval(tell, MINUTE);
+  return () => clearInterval(t);
+};
+/** The time, rounded up to a minute. 0 until the page is alive: the HTML is built long before. */
+export const useNow = (): number => useSyncExternalStore(everyMinute, () => Math.ceil(Date.now() / MINUTE) * MINUTE, () => 0);

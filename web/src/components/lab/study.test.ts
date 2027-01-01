@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { ALGORITHMS, defaultParams, getAlgorithm } from '@/rl/registry';
+import { ALGORITHMS, controlParams, defaultParams, getAlgorithm } from '@/rl/registry';
 import { worldFromPreset } from './engine';
 import { runSeed } from './run-seed';
 import { mean, sweepValues } from './study';
@@ -18,6 +18,16 @@ describe('studies over many seeds', () => {
   it('show what the book shows on the cliff: SARSA earns more than Q-learning while learning', () => {
     const online = (algo: string) => mean([1, 2, 3, 4, 5].flatMap((seed) => runSeed({ ...job, algo, seed }).curve.slice(50)));
     assert.ok(online('sarsa') > online('q_learning') + 5);
+  });
+
+  it('run in the continuous worlds too, each agent with the actions it has', () => {
+    for (const algo of ['semi_gradient_sarsa', 'sac']) {
+      const job = { group: 0, algo, params: controlParams(getAlgorithm(algo)!, 'pendulum'), world: 'pendulum', episodes: 4, seed: 1 };
+      const { curve } = runSeed(job);
+      assert.equal(curve.length, 4);
+      assert.ok(curve.every((r) => r < 0), algo);
+      assert.deepEqual(runSeed(job).curve, curve);
+    }
   });
 
   it('sweep inside the range of every slider', () => {

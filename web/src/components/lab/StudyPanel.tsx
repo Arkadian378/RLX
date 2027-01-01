@@ -9,14 +9,17 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Layers, SlidersHorizontal, Square } from 'lucide-react';
 import type { ParamSpec } from '@/rl/registry';
 import { C, accentOf, css, fmt, type RGB } from './colors';
+import type { ControlEngine } from './control-engine';
 import type { LabEngine } from './engine';
+import type { BasePane } from './player';
 import type { Job } from './run-seed';
 import { Study, deviation, mean, sweepValues } from './study';
 import { Btn, Segmented } from './ui';
 
-const SEEDS = ['10', '30', '100'] as const;
-const EPISODES = ['100', '300', '1000'] as const;
-const SWEEP_SEEDS = 10;
+/** Runs to choose from, episodes to choose from, and runs for each value of a sweep. */
+const GRID = { seeds: ['10', '30', '100'], episodes: ['100', '300', '1000'], sweep: 10 };
+/** In the continuous worlds a run is thousands of steps of a network: seconds, not milliseconds. */
+const CONTINUOUS = { seeds: ['5', '10', '30'], episodes: ['50', '150', '400'], sweep: 4 };
 
 interface Group {
   label: string;
@@ -36,15 +39,18 @@ interface Plan {
 const LIVE_MS = 1500;
 const SETTLE_MS = 90;
 
-export default function StudyPanel({ engine, mode }: { engine: LabEngine; mode: 'seeds' | 'sweep' }) {
+export default function StudyPanel({ engine, mode }: { engine: LabEngine | ControlEngine; mode: 'seeds' | 'sweep' }) {
   const [shown, setShown] = useState<Plan | null>(null);
   const [, setTick] = useState(0);
-  const [seeds, setSeeds] = useState<(typeof SEEDS)[number]>('30');
-  const [episodes, setEpisodes] = useState<(typeof EPISODES)[number]>('300');
+  const world = 'world' in engine ? engine.world : engine.worldId;
+  const sizes = typeof world === 'string' ? CONTINUOUS : GRID;
+  const [seeds, setSeeds] = useState(sizes.seeds[1]);
+  const [episodes, setEpisodes] = useState(sizes.episodes[1]);
   const [key, setKey] = useState<string | null>(null);
   const running = useRef<Study | null>(null);
 
-  const learners = engine.panes.filter((p) => !p.trainer.planning);
+  const panes: readonly BasePane[] = engine.panes;
+  const learners = panes.filter((p) => !p.trainer.planning);
   const main = learners[learners.length - 1];
   const params = main?.info.params ?? [];
   const spec = params.find((p) => p.key === key) ?? params.find((p) => p.key === 'alpha' || p.key === 'lr') ?? params[0];
@@ -54,7 +60,7 @@ export default function StudyPanel({ engine, mode }: { engine: LabEngine; mode: 
     if (!main || (mode === 'sweep' && !spec)) return;
     running.current?.stop();
     const n = Number(episodes);
-    const base = learners.map((p) => ({ algo: p.info.id, params: { ...p.params }, world: engine.world, episodes: n }));
+    const base = learners.map((p) => ({ algo: p.info.id, params: { ...p.params }, world, episodes: n }));
     let groups: Group[] = learners.map((p) => ({ label: p.info.name, color: accentOf(p.info.id, p !== main) }));
     let jobs: Job[];
     let sweep: Plan['sweep'] = null;
@@ -66,7 +72,7 @@ export default function StudyPanel({ engine, mode }: { engine: LabEngine; mode: 
       sweep = { spec, values };
       const having = learners.flatMap((p, i) => (p.info.params.some((s) => s.key === spec.key) ? [i] : []));
       groups = having.map((i) => groups[i]);
-      jobs = Array.from({ length: SWEEP_SEEDS }, (_, seed) =>
+      jobs = Array.from({ length: sizes.sweep }, (_, seed) =>
         having.flatMap((i, g) => values.map((v, k) => ({ ...base[i], params: { ...base[i].params, [spec.key]: v }, group: g * values.length + k, seed }))),
       ).flat();
     }
@@ -81,7 +87,7 @@ export default function StudyPanel({ engine, mode }: { engine: LabEngine; mode: 
 
   // Tables train in milliseconds: then the chart simply follows the sliders.
   const live = (shown?.run.took ?? Infinity) < LIVE_MS;
-  const setup = JSON.stringify([seeds, episodes, mode === 'sweep' && spec?.key, engine.world, learners.map((p) => p.params)]);
+  const setup = JSON.stringify([seeds, episodes, mode === 'sweep' && spec?.key, world, learners.map((p) => p.params)]);
   const again = useEffectEvent(() => start(true));
   const [lastSetup, setLastSetup] = useState(setup);
   useEffect(() => {
@@ -105,7 +111,7 @@ export default function StudyPanel({ engine, mode }: { engine: LabEngine; mode: 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-steel">
         {mode === 'seeds' ? (
           <div className="flex items-center gap-2">
-            runs <Segmented value={seeds} options={SEEDS.map((s) => [s, s] as const)} onChange={setSeeds} />
+            runs <Segmented value={seeds} options={sizes.seeds.map((s) => [s, s] as const)} onChange={setSeeds} />
           </div>
         ) : (
           <label className="flex items-center gap-2">
@@ -120,7 +126,7 @@ export default function StudyPanel({ engine, mode }: { engine: LabEngine; mode: 
           </label>
         )}
         <div className="flex items-center gap-2">
-          {main.info.unit}s <Segmented value={episodes} options={EPISODES.map((s) => [s, s] as const)} onChange={setEpisodes} />
+          {main.info.unit}s <Segmented value={episodes} options={sizes.episodes.map((s) => [s, s] as const)} onChange={setEpisodes} />
         </div>
         {busy ? (
           <Btn
@@ -147,7 +153,7 @@ export default function StudyPanel({ engine, mode }: { engine: LabEngine; mode: 
             ? `${shown.run.results.length} of ${shown.run.jobs.length} runs${live ? `, in ${shown.run.took < 1000 ? `${Math.round(shown.run.took)} ms` : `${(shown.run.took / 1000).toFixed(1)} s`}. Move a slider: the chart follows` : ''}`
             : mode === 'seeds'
               ? 'Same world, same parameters, different luck. The band is one standard deviation.'
-              : `${SWEEP_SEEDS} runs for each value of the slider; the others stay as they are.`}
+              : `${sizes.sweep} runs for each value of the slider; the others stay as they are.`}
         </span>
       </div>
       <div className="h-0.5 overflow-hidden rounded bg-line">
@@ -155,7 +161,7 @@ export default function StudyPanel({ engine, mode }: { engine: LabEngine; mode: 
       </div>
       {shown &&
         (shown.sweep ? (
-          <SweepChart {...shown} {...shown.sweep} onUse={(v) => engine.setParam(engine.panes.indexOf(main), shown.sweep!.spec.key, v)} />
+          <SweepChart {...shown} {...shown.sweep} onUse={(v) => engine.setParam(panes.indexOf(main), shown.sweep!.spec.key, v)} />
         ) : (
           <SeedsChart {...shown} />
         ))}

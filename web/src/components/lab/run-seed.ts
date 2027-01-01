@@ -5,10 +5,11 @@
  * creates the workers: with that circle the production build never ends.
  */
 import type { Params } from '@/rl/agent';
+import { ControlTrainer, makeControl } from '@/rl/control';
 import { GridEnv } from '@/rl/grid';
-import { getAlgorithm, makeAgent, makeTeamAgent } from '@/rl/registry';
+import { getAlgorithm, makeAgent, makeControlAgent, makeTeamAgent } from '@/rl/registry';
 import { TeamEnv, TeamTrainer } from '@/rl/team';
-import { Trainer } from '@/rl/trainer';
+import { Trainer, type TrainLoop } from '@/rl/trainer';
 import type { WorldConfig } from './engine';
 
 /** Points per curve: more episodes than this are averaged in groups. */
@@ -19,7 +20,8 @@ export interface Job {
   group: number;
   algo: string;
   params: Params;
-  world: WorldConfig;
+  /** A grid, or the name of a continuous world. */
+  world: WorldConfig | string;
   episodes: number;
   seed: number;
 }
@@ -32,10 +34,13 @@ export interface Result {
 }
 
 export function runSeed({ group, algo, params, world, episodes, seed }: Job): Result {
-  const { layout, rewards, maxSteps } = world;
-  const team = getAlgorithm(algo)?.kind === 'team';
-  let trainer: Trainer | TeamTrainer;
-  if (team) {
+  const info = getAlgorithm(algo);
+  let trainer: TrainLoop;
+  if (typeof world === 'string') {
+    const env = makeControl(world, seed, info?.control?.continuous);
+    trainer = new ControlTrainer(env, makeControlAgent(algo, env, params, seed));
+  } else if (info?.kind === 'team') {
+    const { layout, rewards, maxSteps } = world;
     const env = new TeamEnv({ layout, rewards, maxSteps });
     trainer = new TeamTrainer(env, makeTeamAgent(algo, env, params, seed));
   } else {

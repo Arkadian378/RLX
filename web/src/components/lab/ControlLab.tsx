@@ -19,6 +19,7 @@ import ParamSlider from './ParamSlider';
 import { decode, encode, snapshot } from './share';
 import ShareButton from './ShareButton';
 import Transport from './Transport';
+import StudyPanel from './StudyPanel';
 import { Chip, Section, Segmented } from './ui';
 
 const loading = () => <div className="grid h-full w-full place-items-center font-mono text-xs text-steel">Loading 3D…</div>;
@@ -138,20 +139,15 @@ export default function ControlLab({ algorithm, mission }: { algorithm?: string;
 function Analysis({ engine }: { engine: ControlEngine }) {
   const last = engine.panes.length - 1;
   const deep = engine.networks(last).length > 0;
-  const [chosen, setTab] = useState<'run' | 'inside'>('run');
-  const tab = deep ? chosen : 'run';
+  const [chosen, setTab] = useState<'run' | 'inside' | 'seeds' | 'sweep'>('run');
+  const tab = chosen === 'inside' && !deep ? 'run' : chosen;
   return (
     <div className="panel space-y-4 p-4">
-      {deep && (
-        <Segmented
-          value={tab}
-          options={[
-            ['run', 'This run'],
-            ['inside', 'Inside the network'],
-          ]}
-          onChange={setTab}
-        />
-      )}
+      <Segmented
+        value={tab}
+        options={[['run', 'This run'], ...(deep ? [['inside', 'Inside the network'] as const] : []), ['seeds', 'Many seeds'], ['sweep', 'Sweep a parameter']]}
+        onChange={setTab}
+      />
       {tab === 'run' ? (
         <Chart
           title="Return per episode"
@@ -159,8 +155,10 @@ function Analysis({ engine }: { engine: ControlEngine }) {
           cursor={engine.rewind === null ? null : engine.countShown(last)}
           series={engine.panes.map((p, i) => ({ label: p.info.name, color: engine.colorOf(i), values: p.trainer.returns }))}
         />
-      ) : (
+      ) : tab === 'inside' ? (
         <NetworkView engine={engine} index={last} />
+      ) : (
+        <StudyPanel key={`${tab}/${engine.worldId}/${engine.panes.map((p) => p.info.id)}`} engine={engine} mode={tab} />
       )}
     </div>
   );

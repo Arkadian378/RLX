@@ -36,9 +36,11 @@ interface Props {
   title: string;
   /** An episode to mark with a vertical line: where the time machine is. */
   cursor?: number | null;
+  /** The values are already averages: one line each, as they are. */
+  raw?: boolean;
 }
 
-export default function Chart({ series, unit, title, cursor = null }: Props) {
+export default function Chart({ series, unit, title, cursor = null, raw = false }: Props) {
   const curves = series.map((s) => ({ ...s, points: (s.values instanceof Curve ? s.values : Curve.of(s.values)).points() }));
   const n = Math.max(1, ...series.map((s) => s.values.length));
   // A few hundred points per curve, however long the training: safe to spread.
@@ -83,9 +85,9 @@ export default function Chart({ series, unit, title, cursor = null }: Props) {
         {curves.map((s) =>
           s.points.length ? (
             <g key={s.label}>
-              <path d={path(s.points)} fill="none" stroke={css(s.color, 0.22)} strokeWidth={1} />
+              {!raw && <path d={path(s.points)} fill="none" stroke={css(s.color, 0.22)} strokeWidth={1} />}
               <path
-                d={path(movingAverage(s.points, Math.max(1, Math.round(s.points.length / 25))))}
+                d={path(raw ? s.points : movingAverage(s.points, Math.max(1, Math.round(s.points.length / 25))))}
                 fill="none"
                 stroke={css(s.color)}
                 strokeWidth={2}

@@ -12,7 +12,10 @@ import { BanditTestbed, EpsilonGreedy, GradientBandit, UCB, runTestbed, type Ban
 import type { ParamSpec } from '@/rl/registry';
 import Chart from './Chart';
 import { C, css, fmt, type RGB } from './colors';
+import { linkOf } from './link-values';
 import ParamSlider from './ParamSlider';
+import ShareButton from './ShareButton';
+import { useLink } from './useLink';
 
 interface Kind {
   id: string;
@@ -51,6 +54,12 @@ const KINDS: Kind[] = [
 
 const defaults = () => Object.fromEntries(KINDS.map((k) => [k.id, Object.fromEntries(k.params.map((p) => [p.key, p.default]))]));
 const PULLS_PER_SECOND = 40;
+const PULLS = 1000;
+/** Pulls that count as "by the end". */
+const LATE = 100;
+/** Every parameter has its own name, so a link needs no prefixes: epsilon, initial, c, alpha. */
+const RANGES: Record<string, [number, number]> = { ...Object.fromEntries(KINDS.flatMap((k) => k.params.map((p) => [p.key, [p.min, p.max] as [number, number]]))), seed: [0, 1e9], train: [0, PULLS], average: [0, 1] };
+const fill = (values: Record<string, number>) => Object.fromEntries(KINDS.map((k) => [k.id, Object.fromEntries(k.params.map((p) => [p.key, values[p.key] ?? p.default]))]));
 
 interface Run {
   bandit: BanditTestbed;
@@ -86,7 +95,7 @@ function pullAll(run: Run) {
   run.t++;
 }
 
-export default function BanditLab() {
+export default function BanditLab({ onAverage }: { onAverage?: (best: number) => void }) {
   const [params, setParams] = useState<Record<string, Record<string, number>>>(defaults);
   const [seed, setSeed] = useState(1);
   const [running, setRunning] = useState(false);
@@ -94,6 +103,34 @@ export default function BanditLab() {
   const [average, setAverage] = useState<{ reward: number[][]; optimal: number[][] } | null>(null);
   // The run is changed in place by the animation loop (through pullAll) and replaced on reset.
   const [run, setRun] = useState(() => makeRun(1, defaults()));
+
+  const averageOver = (params: Record<string, Record<string, number>>, runs = 200, steps = PULLS) => {
+    const reward = KINDS.map(() => new Array(steps).fill(0));
+    const optimal = KINDS.map(() => new Array(steps).fill(0));
+    for (let i = 0; i < runs; i++) {
+      KINDS.forEach((k, j) => {
+        const res = runTestbed(k.make({ ...params[k.id] }, 7919 * i + j), new BanditTestbed(10, 100_000 + i), steps);
+        for (let t = 0; t < steps; t++) {
+          reward[j][t] += res.rewards[t] / runs;
+          optimal[j][t] += (100 * res.optimal[t]) / runs;
+        }
+      });
+    }
+    setAverage({ reward, optimal });
+    onAverage?.(Math.max(...optimal.map((o) => o.slice(-LATE).reduce((a, b) => a + b, 0) / LATE)));
+  };
+
+  const root = useLink<HTMLDivElement>(RANGES, (link) => {
+    const next = fill(link);
+    const fresh = makeRun(link.seed ?? 1, next);
+    while (fresh.t < (link.train ?? 0)) pullAll(fresh);
+    setRunning(false);
+    setParams(next);
+    setSeed(link.seed ?? 1);
+    setRun(fresh);
+    if (link.average) averageOver(next);
+    else setAverage(null);
+  });
 
   // Sliders act on the running agents at once: they read params on every pull.
   useEffect(() => applyParams(run, params), [params, run]);
@@ -123,27 +160,12 @@ export default function BanditLab() {
     setRun(makeRun(s, params));
   };
 
-  const averageOver = (runs = 200, steps = 1000) => {
-    const reward = KINDS.map(() => new Array(steps).fill(0));
-    const optimal = KINDS.map(() => new Array(steps).fill(0));
-    for (let i = 0; i < runs; i++) {
-      KINDS.forEach((k, j) => {
-        const res = runTestbed(k.make({ ...params[k.id] }, 7919 * i + j), new BanditTestbed(10, 100_000 + i), steps);
-        for (let t = 0; t < steps; t++) {
-          reward[j][t] += res.rewards[t] / runs;
-          optimal[j][t] += (100 * res.optimal[t]) / runs;
-        }
-      });
-    }
-    setAverage({ reward, optimal });
-  };
-
   const r = run;
   const lo = Math.min(-2.5, ...r.bandit.qStar) - 0.3;
   const hi = Math.max(2.5, ...r.bandit.qStar) + 0.3;
 
   return (
-    <div className="space-y-5">
+    <div ref={root} className="scroll-mt-20 space-y-5">
       <div className="panel flex flex-wrap items-center gap-2 p-3">
         <button type="button" onClick={() => setRunning(!running)} disabled={r.t >= 1000} className="flex items-center gap-2 rounded-md border border-crimson bg-crimson px-3 py-2 text-sm font-medium text-frost transition hover:bg-flare disabled:opacity-40">
           {running ? <Pause size={14} /> : <Play size={14} />} {running ? 'Pause' : r.t ? 'Resume' : 'Pull 1000 times'}
@@ -164,6 +186,7 @@ export default function BanditLab() {
         <span className="ml-auto font-mono text-xs text-steel">
           pull <span className="text-frost">{r.t}</span> / 1000
         </span>
+        <ShareButton link={() => linkOf({ ...Object.assign({}, ...Object.values(params)), seed, train: r.t, average: average ? 1 : 0 }, { ...Object.assign({}, ...Object.values(defaults())), seed: 1, train: 0, average: 0 })} />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
@@ -205,7 +228,7 @@ export default function BanditLab() {
 
       <div className="panel space-y-4 p-4">
         <div className="flex flex-wrap items-center gap-3">
-          <button type="button" onClick={() => averageOver()} className="flex items-center gap-2 rounded-md border border-flare/70 bg-crimson/10 px-3 py-2 text-sm text-blush hover:bg-crimson/20">
+          <button type="button" onClick={() => averageOver(params)} className="flex items-center gap-2 rounded-md border border-flare/70 bg-crimson/10 px-3 py-2 text-sm text-blush hover:bg-crimson/20">
             <Sigma size={14} /> Average 200 runs of 1000 pulls
           </button>
           <p className="text-xs text-steel">One run is mostly luck. The book&apos;s figures average many testbeds; this does the same with the parameters above.</p>

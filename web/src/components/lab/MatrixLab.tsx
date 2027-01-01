@@ -4,7 +4,7 @@
  * VDN and QMIX on the same tiny game, side by side with the truth. Every number
  * they believe is on screen, so you can see what a sum cannot say.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { Dices, Pause, Play, RotateCcw } from 'lucide-react';
 import { QMIX } from '@/rl/algorithms/qmix';
@@ -14,8 +14,11 @@ import { defaultParams, getAlgorithm } from '@/rl/registry';
 import type { Params } from '@/rl/agent';
 import Chart from './Chart';
 import { C, css, type RGB } from './colors';
+import { linkOf } from './link-values';
 import ParamSlider from './ParamSlider';
+import ShareButton from './ShareButton';
 import { Btn, Chip, Section } from './ui';
+import { useLink } from './useLink';
 
 const PayoffScene = dynamic(() => import('./PayoffScene'), {
   ssr: false,
@@ -56,7 +59,9 @@ const largest = (table: Payoff): [number, number] => {
   return best;
 };
 
-export default function MatrixLab() {
+const RANGES = { ...Object.fromEntries(INFO.params.map((p) => [p.key, [p.min, p.max] as const])), seed: [0, 1e9] as const, train: [0, ENOUGH] as const };
+
+export default function MatrixLab({ onOutcome }: { onOutcome?: (got: number[], best: number) => void }) {
   const [preset, setPreset] = useState(MATRIX_PRESETS[0]);
   const [tables, setTables] = useState(preset.tables);
   const [params, setParams] = useState<Params>(() => defaultParams(INFO));
@@ -64,6 +69,22 @@ export default function MatrixLab() {
   const [running, setRunning] = useState(false);
   const [run, setRun] = useState(() => start(preset.tables, preset.choose, defaultParams(INFO), 0));
   const [, setTick] = useState(0);
+  const tell = useEffectEvent(() => {
+    if (run.teams[0].greedy.length >= ENOUGH / 3) onOutcome?.(run.teams.map((t) => t.outcome()), Math.max(...tables.flat(2)));
+  });
+
+  const root = useLink<HTMLDivElement>(RANGES, (link, query) => {
+    const game = MATRIX_PRESETS.find((p) => p.id === query.get('w')) ?? MATRIX_PRESETS[0];
+    const values = { ...defaultParams(INFO), ...Object.fromEntries(INFO.params.filter((p) => p.key in link).map((p) => [p.key, link[p.key]])) };
+    const fresh = start(game.tables, game.choose, values, link.seed ?? 0);
+    for (let i = 0; i < (link.train ?? 0); i++) for (const team of fresh.teams) team.play();
+    setRunning(false);
+    setPreset(game);
+    setTables(game.tables);
+    setParams(values);
+    setSeed(link.seed ?? 0);
+    setRun(fresh);
+  });
 
   useEffect(() => {
     if (!running) return;
@@ -72,6 +93,7 @@ export default function MatrixLab() {
     const frame = () => {
       train(run);
       setTick((t) => t + 1);
+      tell();
       if (run.teams[0].greedy.length >= goal) setRunning(false);
       else raf = requestAnimationFrame(frame);
     };
@@ -92,7 +114,7 @@ export default function MatrixLab() {
   const played = teams[0].greedy.length;
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[300px_minmax(0,1fr)]">
+    <div ref={root} className="grid scroll-mt-20 gap-5 lg:grid-cols-[300px_minmax(0,1fr)]">
       <aside className="order-last space-y-4 lg:order-none">
         <Section title="Game">
           <div className="flex flex-wrap gap-1.5">
@@ -169,6 +191,7 @@ export default function MatrixLab() {
           <span className="ml-auto font-mono text-xs text-steel">
             <span className="text-frost">{played.toLocaleString('en')}</span> games
           </span>
+          <ShareButton link={() => linkOf({ w: preset.id, ...params, seed, train: Math.min(ENOUGH, played) }, { ...defaultParams(INFO), seed: 0, train: 0 })} />
         </div>
 
         <Board title="What the game pays" color={C.gold} note={`the best is ${best}`} names={game.names} live={false}>

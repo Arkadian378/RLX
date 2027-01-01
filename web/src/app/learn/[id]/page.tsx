@@ -8,6 +8,7 @@ import MatrixLab from '@/components/lab/MatrixLab';
 import Markdown from '@/components/site/Markdown';
 import Tex from '@/components/site/Tex';
 import { explanation } from '@/lib/content';
+import { paperUrl } from '@/lib/papers';
 import { sourceUrl } from '@/lib/site';
 import { ALGORITHMS, FAMILIES, LESSONS } from '@/rl/registry';
 
@@ -77,7 +78,12 @@ export default async function AlgorithmPage({ params }: PageProps<'/learn/[id]'>
           <p className="mt-5 max-w-xl text-lg text-frost/80">{info.summary}</p>
         </div>
         <div className="panel overflow-x-auto px-6 py-5 text-lg text-frost">
-          <p className="eyebrow mb-3 text-steel">The update, {info.reference}</p>
+          <p className="eyebrow mb-3 text-steel">
+            The update,{' '}
+            <a href={paperUrl(info.reference)} target="_blank" rel="noreferrer" className="underline decoration-line underline-offset-4 hover:text-blush">
+              {info.reference}
+            </a>
+          </p>
           <Tex math={info.rule} display />
         </div>
       </header>

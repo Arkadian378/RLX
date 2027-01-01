@@ -13,12 +13,15 @@ export abstract class ActorCritic extends Agent {
   readonly actor: MLP;
   readonly critic: MLP;
   protected readonly senses: Senses;
+  private readonly outputs: readonly string[];
 
-  constructor(env: GridEnv | ControlEnv, params: Params, seed?: number) {
+  /** `outputs`: what the policy network gives. One logit per action, unless a subclass says otherwise. */
+  constructor(env: GridEnv | ControlEnv, params: Params, seed?: number, outputs?: readonly string[]) {
     const senses = new Senses(env);
     super(senses.nStates, senses.nActions, params, seed);
     this.senses = senses;
-    this.actor = new MLP([senses.inputs.length, ...HIDDEN, senses.nActions], this.rng);
+    this.outputs = outputs ?? senses.actions;
+    this.actor = new MLP([senses.inputs.length, ...HIDDEN, this.outputs.length], this.rng);
     this.critic = new MLP([senses.inputs.length, ...HIDDEN, 1], this.rng);
   }
 
@@ -41,9 +44,9 @@ export abstract class ActorCritic extends Agent {
   }
 
   networks(): NetworkInfo[] {
-    const { inputs, actions } = this.senses;
+    const { inputs } = this.senses;
     return [
-      { name: 'policy', net: this.actor, inputs, outputs: actions },
+      { name: 'policy', net: this.actor, inputs, outputs: this.outputs },
       { name: 'critic', net: this.critic, inputs, outputs: ['V'] },
     ];
   }

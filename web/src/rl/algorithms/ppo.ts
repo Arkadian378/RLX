@@ -29,8 +29,18 @@ export function clippedWeight(rho: number, A: number, eps: number): number {
 export class PPO extends ActorCritic {
   private steps: (Transition<Obs> & { pOld: number })[] = [];
 
+  /** pi(a|s). */
+  protected chance(state: Obs, action: number): number {
+    return this.probs(state)[action];
+  }
+
+  /** Go up weight * ln pi(a|s) + beta * H(pi). */
+  protected push(state: Obs, action: number, weight: number, beta: number): void {
+    this.actor.backward(policyGradient(this.probs(state), action, weight, beta));
+  }
+
   observe(t: Transition<Obs>): void {
-    this.steps.push({ ...t, pOld: this.probs(t.state)[t.action] });
+    this.steps.push({ ...t, pOld: this.chance(t.state, t.action) });
     if (this.steps.length >= Math.round(this.params.horizon)) this.update();
   }
 
@@ -52,9 +62,8 @@ export class PPO extends ActorCritic {
         const batch = order.slice(from, from + MINIBATCH);
         for (const i of batch) {
           const { state, action, pOld } = steps[i];
-          const pi = this.probs(state);
-          const weight = clippedWeight(pi[action] / pOld, A[i], clip);
-          this.actor.backward(policyGradient(pi, action, weight / batch.length, entropy / batch.length));
+          const weight = clippedWeight(this.chance(state, action) / pOld, A[i], clip);
+          this.push(state, action, weight / batch.length, entropy / batch.length);
           this.critic.backward([(this.V(state) - returns[i]) / batch.length]);
         }
         this.actor.step(lr);

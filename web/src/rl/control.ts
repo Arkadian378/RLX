@@ -3,7 +3,8 @@
  * real numbers instead of a cell, so no table can hold it, and values have to be
  * approximated: by tiles (algorithms/semi_gradient.ts) or by a network.
  *
- * Actions stay few and discrete. The equations are the classic ones: Mountain
+ * Actions are few and discrete, or, for the agents that can, one number: how
+ * hard to push. The equations are the classic ones: Mountain
  * Car from S&B 10.1, CartPole from Barto, Sutton & Anderson (1983), Acrobot from
  * Sutton (1996), the pendulum of OpenAI Gym, and a small rocket of our own.
  */
@@ -50,6 +51,24 @@ export abstract class ControlEnv {
   drive({ left, right }: Keys): number {
     return left === right ? 1 : left ? 0 : 2;
   }
+  /**
+   * Whether an action is a number in [-1, 1], how hard to push and which way,
+   * instead of one of a short list. Same physics: only the agent's hands change.
+   */
+  continuous = false;
+  /** Worlds with a single push can be driven both ways. The rocket has an engine and two thrusters. */
+  readonly steers: boolean = true;
+
+  /** The push of an action, from -1 (all the way left) to 1. */
+  protected push(a: number): number {
+    return this.continuous ? clamp(a, -1, 1) : (2 * a) / (this.nActions - 1) - 1;
+  }
+
+  /** The action of the list that looks most like this one, for the pictures. */
+  nearest(a: number): number {
+    return this.continuous ? Math.round(((clamp(a, -1, 1) + 1) / 2) * (this.nActions - 1)) : a;
+  }
+
   /** How fast the world runs for the visitor: 1 is real time. */
   readonly pace: number = 1;
   /** Whether an episode that ended here went well, for the pictures. */
@@ -113,7 +132,7 @@ export class MountainCar extends ControlEnv {
   }
 
   protected move([x, v]: Float64Array, a: number) {
-    let speed = clamp(v + 0.001 * (a - 1) - 0.0025 * Math.cos(3 * x), -0.07, 0.07);
+    let speed = clamp(v + 0.001 * this.push(a) - 0.0025 * Math.cos(3 * x), -0.07, 0.07);
     const at = clamp(x + speed, -1.2, 0.5);
     if (at === -1.2) speed = 0; // the wall on the left
     return { next: [at, speed], reward: -1, done: at >= 0.5 };
@@ -150,7 +169,7 @@ export class CartPole extends ControlEnv {
 
   protected move([x, v, angle, spin]: Float64Array, a: number) {
     const [gravity, cart, pole, half] = [9.8, 1, 0.1, 0.5]; // half the length of the pole
-    const force = a === 1 ? 10 : -10;
+    const force = 10 * this.push(a);
     const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
     const push = (force + pole * half * spin * spin * sin) / (cart + pole);
     const turn = (gravity * sin - cos * push) / (half * (4 / 3 - (pole * cos * cos) / (cart + pole)));
@@ -182,7 +201,7 @@ export class Acrobot extends ControlEnv {
   }
 
   protected move(s: Float64Array, a: number) {
-    const torque = a - 1;
+    const torque = this.push(a);
     let y = Array.from(s);
     // Runge-Kutta, in four small steps: Euler would add energy that is not there.
     const h = this.dt / 4;
@@ -235,7 +254,7 @@ export class Pendulum extends ControlEnv {
   }
 
   protected move([angle, spin]: Float64Array, a: number) {
-    const torque = 2 * (a - 1);
+    const torque = 2 * this.push(a);
     // Gym's costs, divided by 10 so that returns have the size of the other worlds'. 0 is straight up.
     const reward = -(angle * angle + 0.1 * spin * spin + 0.001 * torque * torque) / 10;
     const w = clamp(spin + (15 * Math.sin(angle) + 3 * torque) * this.dt, -8, 8);
@@ -263,6 +282,7 @@ export class Rocket extends ControlEnv {
   readonly maxSteps = 300;
   readonly plane = [0, 1] as const;
   readonly pace = 0.7;
+  readonly steers = false;
 
   drive({ left, right, up }: Keys) {
     return up ? 2 : left === right ? 0 : left ? 1 : 3;
@@ -352,10 +372,13 @@ export const CONTROL_PRESETS: ControlPreset[] = [
   },
 ];
 
-export function makeControl(id: string, seed?: number): ControlEnv {
+export function makeControl(id: string, seed?: number, continuous = false): ControlEnv {
   const preset = CONTROL_PRESETS.find((p) => p.id === id);
   if (!preset) throw new Error(`Unknown world '${id}'.`);
-  return preset.make(seed);
+  const env = preset.make(seed);
+  if (continuous && !env.steers) throw new Error(`'${id}' has no single push to control.`);
+  env.continuous = continuous;
+  return env;
 }
 
 /** What the loop and the pages ask of an agent in a continuous world. */

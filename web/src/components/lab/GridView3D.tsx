@@ -11,10 +11,10 @@
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
-import { OrbitControls } from '@react-three/drei';
 import { Bloom, EffectComposer } from '@react-three/postprocessing';
 import { MOVES, type Tile } from '@/rl/grid';
 import { DotField, GROUND, Goal, tileFace } from '@/components/scene/look';
+import { Orbit } from '@/components/scene/orbit';
 import { C, TEAM, inkOn, light, ramp, type RGB, valueScale } from './colors';
 import { CROWD, type LabEngine } from './engine';
 import type { ViewOptions } from './view';
@@ -48,10 +48,9 @@ export default function GridView3D(props: Props) {
         <FitCamera rows={rows} cols={cols} />
         <World {...props} />
         <DotField size={span * 4} position={[0, -0.02, 0]} shift={span % 2 ? 0.5 : 0} />
-        <OrbitControls
-          makeDefault
+        <Orbit
+          grab={!!props.brush}
           enableRotate={!props.brush && !props.engine.play}
-          enablePan={false}
           minDistance={span * 0.6}
           maxDistance={span * 6}
           maxPolarAngle={1.35}

@@ -8,9 +8,10 @@
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { OrbitControls } from '@react-three/drei';
 import { Bloom, EffectComposer } from '@react-three/postprocessing';
 import { DotField, GROUND } from '@/components/scene/look';
+import { Orbit } from '@/components/scene/orbit';
+import { Needs3D } from '@/components/scene/webgl';
 import { C, light, valueScale } from './colors';
 import { SIDE, type ControlEngine } from './control-engine';
 import { LIT, LOOKS, finish } from './figures';
@@ -44,18 +45,20 @@ export function Landscape({ engine }: { engine: ControlEngine }) {
 
 export function Scene({ children }: { children: React.ReactNode }) {
   return (
-    <Canvas frameloop="demand" dpr={[1, 2]} camera={{ position: [0, 3, 9], fov: FOV, near: 0.1, far: 200 }} gl={{ antialias: true }}>
-      <color attach="background" args={[GROUND]} />
-      <fog attach="fog" args={[GROUND, 14, 40]} />
-      <ambientLight intensity={0.9} />
-      <directionalLight position={[4, 9, 6]} intensity={2.4} />
-      <directionalLight position={[-6, 3, -4]} intensity={1.1} color={light(C.ice)} />
-      {children}
-      <OrbitControls makeDefault enablePan={false} minDistance={2} maxDistance={40} maxPolarAngle={Math.PI / 2 - 0.03} />
-      <EffectComposer>
-        <Bloom mipmapBlur intensity={0.85} luminanceThreshold={0.32} luminanceSmoothing={0.3} />
-      </EffectComposer>
-    </Canvas>
+    <Needs3D>
+      <Canvas frameloop="demand" dpr={[1, 2]} camera={{ position: [0, 3, 9], fov: FOV, near: 0.1, far: 200 }} gl={{ antialias: true }}>
+        <color attach="background" args={[GROUND]} />
+        <fog attach="fog" args={[GROUND, 14, 40]} />
+        <ambientLight intensity={0.9} />
+        <directionalLight position={[4, 9, 6]} intensity={2.4} />
+        <directionalLight position={[-6, 3, -4]} intensity={1.1} color={light(C.ice)} />
+        {children}
+        <Orbit minDistance={2} maxDistance={40} maxPolarAngle={Math.PI / 2 - 0.03} />
+        <EffectComposer>
+          <Bloom mipmapBlur intensity={0.85} luminanceThreshold={0.32} luminanceSmoothing={0.3} />
+        </EffectComposer>
+      </Canvas>
+    </Needs3D>
   );
 }
 

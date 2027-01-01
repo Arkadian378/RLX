@@ -14,6 +14,7 @@ import { Bloom, EffectComposer } from '@react-three/postprocessing';
 import { MOVES, type GridEnv } from '@/rl/grid';
 import { C, inkOn, light, mix, ramp, type RGB } from '@/components/lab/colors';
 import { DotField, GROUND, Goal, tileFace } from '@/components/scene/look';
+import { Needs3D } from '@/components/scene/webgl';
 import MindCloud from './MindCloud';
 import { T, WORLD, crowdTime, lerp, remap, shotAt, smooth, sweepAt, type Story } from './story';
 
@@ -32,28 +33,30 @@ interface Props {
 
 export default function StoryScene({ story, scroll, register }: Props) {
   return (
-    <Canvas
-      frameloop="demand"
-      dpr={[1, 2]}
-      camera={{ fov: 35, near: 0.1, far: 400, position: [0, 24, 14] }}
-      gl={{ antialias: true, powerPreference: 'high-performance' }}
-      aria-hidden
-    >
-      <color attach="background" args={[GROUND]} />
-      <fog attach="fog" args={[GROUND, 18, 46]} />
-      <ambientLight intensity={0.7} />
-      <directionalLight position={[8, 20, 6]} intensity={1.5} />
-      {/* Crimson from behind the maze, a cold light over the ice. */}
-      <pointLight position={[3, 5, -6]} intensity={60} color="#C1123F" distance={22} />
-      <pointLight position={[-10, 8, -22]} intensity={120} color="#C1123F" distance={70} />
-      <pointLight position={[-9, 6, -48]} intensity={70} color="#74C4E8" distance={30} />
-      <MindCloud mind={story.mind} scroll={scroll} />
-      <Director story={story} scroll={scroll} register={register} />
-      <DotField size={130} position={[0, -0.02, -25]} shift={0.5} />
-      <EffectComposer>
-        <Bloom mipmapBlur intensity={0.85} luminanceThreshold={0.3} luminanceSmoothing={0.3} />
-      </EffectComposer>
-    </Canvas>
+    <Needs3D quiet>
+      <Canvas
+        frameloop="demand"
+        dpr={[1, 2]}
+        camera={{ fov: 35, near: 0.1, far: 400, position: [0, 24, 14] }}
+        gl={{ antialias: true, powerPreference: 'high-performance' }}
+        aria-hidden
+      >
+        <color attach="background" args={[GROUND]} />
+        <fog attach="fog" args={[GROUND, 18, 46]} />
+        <ambientLight intensity={0.7} />
+        <directionalLight position={[8, 20, 6]} intensity={1.5} />
+        {/* Crimson from behind the maze, a cold light over the ice. */}
+        <pointLight position={[3, 5, -6]} intensity={60} color="#C1123F" distance={22} />
+        <pointLight position={[-10, 8, -22]} intensity={120} color="#C1123F" distance={70} />
+        <pointLight position={[-9, 6, -48]} intensity={70} color="#74C4E8" distance={30} />
+        <MindCloud mind={story.mind} scroll={scroll} />
+        <Director story={story} scroll={scroll} register={register} />
+        <DotField size={130} position={[0, -0.02, -25]} shift={0.5} />
+        <EffectComposer>
+          <Bloom mipmapBlur intensity={0.85} luminanceThreshold={0.3} luminanceSmoothing={0.3} />
+        </EffectComposer>
+      </Canvas>
+    </Needs3D>
   );
 }
 

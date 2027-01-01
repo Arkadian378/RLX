@@ -9,7 +9,8 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import * as THREE from 'three';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { OrbitControls } from '@react-three/drei';
+import { Orbit } from '@/components/scene/orbit';
+import { Needs3D } from '@/components/scene/webgl';
 import { Bloom, EffectComposer } from '@react-three/postprocessing';
 import type { NetworkInfo } from '@/rl/agent';
 import { MLP, type Input } from '@/rl/nn';
@@ -129,15 +130,17 @@ export default function NetworkView({ engine, index }: Props) {
       </div>
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_250px]">
         <div ref={wrap} className="viewport h-[clamp(320px,58vh,600px)] overflow-hidden rounded-lg bg-ink" data-live={engine.running}>
-          <Canvas frameloop={visible ? 'always' : 'never'} dpr={[1, 2]} camera={{ position: [2.8, 2.9, 11.4], fov: 42 }} gl={{ antialias: true, powerPreference: 'high-performance' }}>
-            <color attach="background" args={[GROUND]} />
-            {/* A different network is a different graph. */}
-            <Graph key={`${info.name}/${info.net.sizes.join('-')}`} engine={engine} index={index} network={network} info={info} shape={shape} unit={unit} onUnit={setUnit} names={names} />
-            <OrbitControls makeDefault enablePan={false} autoRotate={!calm && unit === null} autoRotateSpeed={0.5} minDistance={3} maxDistance={24} />
-            <EffectComposer>
-              <Bloom mipmapBlur intensity={0.9} luminanceThreshold={0.25} luminanceSmoothing={0.4} />
-            </EffectComposer>
-          </Canvas>
+          <Needs3D>
+            <Canvas frameloop={visible ? 'always' : 'never'} dpr={[1, 2]} camera={{ position: [2.8, 2.9, 11.4], fov: 42 }} gl={{ antialias: true, powerPreference: 'high-performance' }}>
+              <color attach="background" args={[GROUND]} />
+              {/* A different network is a different graph. */}
+              <Graph key={`${info.name}/${info.net.sizes.join('-')}`} engine={engine} index={index} network={network} info={info} shape={shape} unit={unit} onUnit={setUnit} names={names} />
+              <Orbit autoRotate={!calm && unit === null} autoRotateSpeed={0.5} minDistance={3} maxDistance={24} />
+              <EffectComposer>
+                <Bloom mipmapBlur intensity={0.9} luminanceThreshold={0.25} luminanceSmoothing={0.4} />
+              </EffectComposer>
+            </Canvas>
+          </Needs3D>
           <div ref={names} className="pointer-events-none absolute inset-0 overflow-hidden font-mono text-xs text-frost [text-shadow:0_0_6px_var(--color-ink)]">
             {/* The hypernetwork of QMIX has dozens of outputs: their names would hide the graph. */}
             {(info.outputs.length <= 6 ? info.outputs : []).map((name) => (

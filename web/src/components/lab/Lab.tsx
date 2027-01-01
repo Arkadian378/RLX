@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import dynamic from 'next/dynamic';
 import { Box, Pencil, Shuffle } from 'lucide-react';
+import { useWebGL } from '@/components/scene/webgl';
 import { ENV_PRESETS, TEAM_PRESETS } from '@/rl/envs';
 import { TILES, type Tile } from '@/rl/grid';
 import { ALGORITHMS, RANDOM_BASELINE, getAlgorithm } from '@/rl/registry';
@@ -62,7 +63,10 @@ export default function Lab({ algorithm, env, team }: LabProps) {
   useSyncExternalStore(engine.subscribe, engine.getVersion, engine.getVersion);
   useEffect(() => () => engine.dispose(), [engine]);
 
-  const [view, setView] = useState<ViewOptions>(DEFAULT_VIEW);
+  const webgl = useWebGL();
+  const [asked, setView] = useState<ViewOptions>(DEFAULT_VIEW);
+  // Without WebGL the board is always flat.
+  const view = useMemo<ViewOptions>(() => (webgl ? asked : { ...asked, dim: '2d' }), [webgl, asked]);
   const root = useRef<HTMLDivElement>(null);
 
   // A link can describe a whole experiment after its # (see share.ts): on arrival, and for links on this same page.
@@ -170,10 +174,7 @@ export default function Lab({ algorithm, env, team }: LabProps) {
         <div className="panel flex flex-wrap items-center gap-2 px-3 py-2">
           <Segmented
             value={view.dim}
-            options={[
-              ['3d', '3D'],
-              ['2d', '2D'],
-            ]}
+            options={[...(webgl ? ([['3d', '3D']] as const) : []), ['2d', '2D']]}
             onChange={(dim) => setView({ ...view, dim })}
             icon={<Box size={13} />}
           />
@@ -201,7 +202,7 @@ export default function Lab({ algorithm, env, team }: LabProps) {
               />
             </div>
           )}
-          <span className="ml-auto hidden font-mono text-[11px] text-steel xl:inline">{view.dim === '3d' && 'drag to orbit · scroll to zoom'}</span>
+          <span className="ml-auto hidden font-mono text-[11px] text-steel xl:inline">{view.dim === '3d' && 'drag to orbit · Ctrl or ⌘ + scroll to zoom'}</span>
           <ShareButton link={() => encode(snapshot(engine, view))} />
         </div>
 

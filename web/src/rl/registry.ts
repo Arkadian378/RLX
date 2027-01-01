@@ -12,6 +12,7 @@ import { A2C } from './algorithms/a2c';
 import { DQN, DoubleDQN } from './algorithms/dqn';
 import { DynaQ, DynaQPlus } from './algorithms/dyna';
 import { PolicyEvaluation, PolicyIteration, ValueIteration } from './algorithms/dp';
+import { GaussianPPO } from './algorithms/gaussian_ppo';
 import { IndependentQLearning } from './algorithms/iql';
 import { MAPPO } from './algorithms/mappo';
 import { MonteCarloControl } from './algorithms/mc';
@@ -24,12 +25,13 @@ import { SemiGradientSarsa } from './algorithms/semi_gradient';
 import { PrioritizedSweeping } from './algorithms/sweeping';
 import { RandomAgent } from './algorithms/random';
 import { Reinforce } from './algorithms/reinforce';
-import { ExpectedSarsa, QLearning, Sarsa } from './algorithms/td';
+import { SAC } from './algorithms/sac';
+import { DoubleQLearning, ExpectedSarsa, QLearning, Sarsa } from './algorithms/td';
 import { SarsaLambda, WatkinsQ } from './algorithms/traces';
 import { VDN } from './algorithms/vdn';
 
-/** `team`: several agents learning in the same world (see team.ts). `control`: only for continuous worlds (control.ts). `matrix`: a duel over tables of payoffs (matrix.ts). */
-export type Kind = 'online' | 'planning' | 'bandit' | 'team' | 'control' | 'matrix';
+/** `team`: several agents learning in the same world (see team.ts). `control`: only for continuous worlds (control.ts). `matrix`: a duel over tables of payoffs (matrix.ts). `mdp` and `prediction`: lessons with a lab of their own, before any control. */
+export type Kind = 'online' | 'planning' | 'bandit' | 'team' | 'control' | 'matrix' | 'mdp' | 'prediction';
 
 export interface ParamSpec {
   key: string;
@@ -59,6 +61,7 @@ export interface FamilyInfo {
 
 export const FAMILIES: FamilyInfo[] = [
   { id: 'bandits', label: 'Multi-armed bandits', chapter: 'S&B ch. 2' },
+  { id: 'mdp', label: 'Markov decision processes', chapter: 'S&B ch. 3' },
   { id: 'dp', label: 'Dynamic programming', chapter: 'S&B ch. 4' },
   { id: 'mc', label: 'Monte Carlo methods', chapter: 'S&B ch. 5' },
   { id: 'td', label: 'Temporal-difference learning', chapter: 'S&B ch. 6' },
@@ -97,6 +100,8 @@ export interface AlgorithmInfo extends LessonInfo {
     /** For some worlds in particular. */
     worlds?: Record<string, Params>;
     defaultEnv: string;
+    /** Its actions are numbers, how hard to push: it lives only where there is one push (ControlEnv.steers). */
+    continuous?: boolean;
   };
   /** For the `team` kind, instead of `make`. */
   makeTeam?: (env: TeamEnv, params: Params, seed?: number) => TeamAgent;
@@ -194,6 +199,18 @@ export const ALGORITHMS: AlgorithmInfo[] = [
     defaultEnv: '',
   },
   {
+    id: 'mdp',
+    name: 'Values and the Bellman equation',
+    family: 'mdp',
+    reference: 'S&B 3.1-3.8',
+    kind: 'mdp',
+    unit: 'sweep',
+    summary: 'States, actions, rewards, and the one equation that ties the value of a state to the values next to it.',
+    rule: 'v_*(s) = \\max_a \\sum_{s\',r} p(s\',r\\mid s,a)\\,\\big[r + \\gamma v_*(s\')\\big]',
+    params: [{ ...gamma(0.9) }],
+    defaultEnv: '',
+  },
+  {
     id: 'policy_evaluation',
     name: 'Policy Evaluation',
     family: 'dp',
@@ -252,6 +269,18 @@ export const ALGORITHMS: AlgorithmInfo[] = [
     make: tabular(MonteCarloControl),
   },
   {
+    id: 'td_prediction',
+    name: 'TD(0) against Monte Carlo',
+    family: 'td',
+    reference: 'S&B 6.1-6.3',
+    kind: 'prediction',
+    unit: 'episode',
+    summary: 'Two ways to learn the value of a state from experience: wait for the end, or learn from the next guess.',
+    rule: '\\begin{aligned}\\text{TD(0)}\\quad & V(S_t) \\leftarrow V(S_t) + \\alpha\\,\\big[R_{t+1} + \\gamma V(S_{t+1}) - V(S_t)\\big] \\\\ \\text{MC}\\quad & V(S_t) \\leftarrow V(S_t) + \\alpha\\,\\big[G_t - V(S_t)\\big]\\end{aligned}',
+    params: [],
+    defaultEnv: '',
+  },
+  {
     id: 'sarsa',
     name: 'SARSA',
     family: 'td',
@@ -289,6 +318,19 @@ export const ALGORITHMS: AlgorithmInfo[] = [
     params: [gamma(), alpha(0.5), epsilon()],
     defaultEnv: 'cliffwalking',
     make: tabular(ExpectedSarsa),
+  },
+  {
+    id: 'double_q_learning',
+    name: 'Double Q-learning',
+    family: 'td',
+    reference: 'S&B 6.7',
+    kind: 'online',
+    unit: 'episode',
+    summary: 'Two tables that check each other: one picks the best action, the other says what it is worth.',
+    rule: '\\begin{aligned}y &= R + \\gamma\\, Q_2\\big(S\', \\arg\\max_a Q_1(S\',a)\\big) \\\\ Q_1(S,A) &\\leftarrow Q_1(S,A) + \\alpha\\,\\big[y - Q_1(S,A)\\big]\\end{aligned}',
+    params: [gamma(), alpha(0.5), epsilon()],
+    defaultEnv: 'cliffwalking',
+    make: tabular(DoubleQLearning),
   },
   {
     id: 'n_step_sarsa',
@@ -514,6 +556,40 @@ export const ALGORITHMS: AlgorithmInfo[] = [
     control: { make: inControl(PPO), params: { lr: 10 ** -3.25, horizon: 1024, epochs: 6 }, worlds: { pendulum: { gamma: 0.95 }, acrobot: { lr: 1e-3 } }, defaultEnv: 'rocket' },
   },
   {
+    id: 'gaussian_ppo',
+    name: 'PPO with continuous actions',
+    family: 'deep',
+    reference: 'Schulman et al. 2017',
+    kind: 'control',
+    unit: 'episode',
+    summary: 'Not which button, but how hard: the policy becomes a bell curve over every possible push.',
+    rule: '\\begin{aligned}a &\\sim \\mathcal{N}\\big(\\mu_\\theta(s),\\, \\sigma_\\theta(s)^2\\big) \\\\ L(\\theta) &= \\mathbb{E}_t\\Big[\\min\\big(\\rho_t \\hat{A}_t,\\ \\text{clip}(\\rho_t, 1-\\epsilon, 1+\\epsilon)\\,\\hat{A}_t\\big)\\Big]\\end{aligned}',
+    params: ppoParams({ gamma: 0.99, lr: 10 ** -3.25, horizon: 1024, entropy: 0 }).map((p) => (p.key === 'epochs' ? { ...p, default: 6 } : p)),
+    defaultEnv: 'pendulum',
+    control: { make: inControl(GaussianPPO), worlds: { pendulum: { gamma: 0.95, lr: 10 ** -2.75, epochs: 8 }, acrobot: { lr: 1e-3 } }, defaultEnv: 'pendulum', continuous: true },
+  },
+  {
+    id: 'sac',
+    name: 'SAC',
+    family: 'deep',
+    reference: 'Haarnoja et al. 2018',
+    kind: 'control',
+    unit: 'episode',
+    summary: 'Soft Actor-Critic: learns from old experience, and is paid for keeping its options open.',
+    rule: '\\begin{aligned}y &= r + \\gamma\\,\\big(\\min_{i=1,2} Q_{\\theta_i^-}(s\',a\') - \\alpha \\ln \\pi_\\phi(a\'\\mid s\')\\big) \\\\ J(\\phi) &= \\mathbb{E}\\big[\\min_{i=1,2} Q_{\\theta_i}(s,a) - \\alpha \\ln \\pi_\\phi(a\\mid s)\\big]\\end{aligned}',
+    params: [
+      gamma(),
+      lr(),
+      {
+        key: 'temperature', label: 'temperature', symbol: '\\alpha', min: 0.001, max: 1, step: 0.001, default: 0.1, log: true, logStep: 0.1,
+        hint: 'What staying random is worth, in reward. Near 0: it settles at once.',
+      },
+      batch,
+    ],
+    defaultEnv: 'pendulum',
+    control: { make: inControl(SAC), worlds: { pendulum: { gamma: 0.98, lr: 10 ** -2.5, temperature: 0.02 }, cartpole: { temperature: 0.5 } }, defaultEnv: 'pendulum', continuous: true },
+  },
+  {
     id: 'muzero',
     name: 'MuZero',
     family: 'deep',
@@ -631,6 +707,9 @@ export const defaultParams = (info: AlgorithmInfo): Params =>
 
 /** The default parameters of an algorithm in a continuous world. */
 export const controlParams = (info: AlgorithmInfo, world: string): Params => ({ ...defaultParams(info), ...info.control?.params, ...info.control?.worlds?.[world] });
+
+/** Whether an algorithm can live in a continuous world: one that gives a push needs a world with one push. */
+export const livesIn = (info: AlgorithmInfo, env: ControlEnv): boolean => !!info.control && (!info.control.continuous || env.steers);
 
 export function makeControlAgent(id: string, env: ControlEnv, params?: Params, seed?: number): ControlAgent {
   const info = getAlgorithm(id);

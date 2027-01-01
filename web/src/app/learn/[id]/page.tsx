@@ -2,9 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowLeft, ArrowRight, FileCode2, PenLine } from 'lucide-react';
-import BanditLab from '@/components/lab/BanditLab';
 import LessonLab from '@/components/lab/LessonLab';
-import MatrixLab from '@/components/lab/MatrixLab';
 import Markdown from '@/components/site/Markdown';
 import Tex from '@/components/site/Tex';
 import { explanation } from '@/lib/content';
@@ -15,6 +13,7 @@ import { ALGORITHMS, FAMILIES, LESSONS } from '@/rl/registry';
 /** Where each algorithm lives in the repository: Python (null when there is only the TypeScript), then TypeScript. Upcoming ones have no code yet. */
 const SOURCES: Record<string, [string | null, string]> = {
   bandits: ['python/rlx/algorithms/bandits/bandits.py', 'web/src/rl/algorithms/bandits.ts'],
+  mdp: [null, 'web/src/rl/grid.ts'],
   policy_evaluation: ['python/rlx/algorithms/dp/policy_iteration.py', 'web/src/rl/algorithms/dp.ts'],
   policy_iteration: ['python/rlx/algorithms/dp/policy_iteration.py', 'web/src/rl/algorithms/dp.ts'],
   value_iteration: ['python/rlx/algorithms/dp/value_iteration.py', 'web/src/rl/algorithms/dp.ts'],
@@ -22,6 +21,8 @@ const SOURCES: Record<string, [string | null, string]> = {
   sarsa: ['python/rlx/algorithms/td/td_control.py', 'web/src/rl/algorithms/td.ts'],
   q_learning: ['python/rlx/algorithms/td/td_control.py', 'web/src/rl/algorithms/td.ts'],
   expected_sarsa: ['python/rlx/algorithms/td/td_control.py', 'web/src/rl/algorithms/td.ts'],
+  td_prediction: [null, 'web/src/rl/algorithms/prediction.ts'],
+  double_q_learning: [null, 'web/src/rl/algorithms/td.ts'],
   n_step_sarsa: ['python/rlx/algorithms/td/n_step.py', 'web/src/rl/algorithms/nstep.ts'],
   dyna_q: ['python/rlx/algorithms/planning/dyna_q.py', 'web/src/rl/algorithms/dyna.ts'],
   dyna_q_plus: [null, 'web/src/rl/algorithms/dyna.ts'],
@@ -35,6 +36,8 @@ const SOURCES: Record<string, [string | null, string]> = {
   reinforce: [null, 'web/src/rl/algorithms/reinforce.ts'],
   a2c: [null, 'web/src/rl/algorithms/a2c.ts'],
   ppo: [null, 'web/src/rl/algorithms/ppo.ts'],
+  gaussian_ppo: [null, 'web/src/rl/algorithms/gaussian_ppo.ts'],
+  sac: [null, 'web/src/rl/algorithms/sac.ts'],
   independent_learners: [null, 'web/src/rl/algorithms/iql.ts'],
   centralised_critics: [null, 'web/src/rl/algorithms/mappo.ts'],
   value_decomposition: [null, 'web/src/rl/algorithms/vdn.ts'],
@@ -42,6 +45,11 @@ const SOURCES: Record<string, [string | null, string]> = {
   vdn_vs_qmix: [null, 'web/src/rl/matrix.ts'],
   muzero: [null, 'web/src/rl/algorithms/muzero.ts'],
 };
+
+/** The zero of the display font has a slash and reads like a theta: digits are set in the text font. */
+function Title({ name }: { name: string }) {
+  return name.split(/(\d)/).map((part, i) => (/\d/.test(part) ? <span key={i} className="font-sans">{part}</span> : part));
+}
 
 export function generateStaticParams() {
   return LESSONS.map((a) => ({ id: a.id }));
@@ -74,7 +82,7 @@ export default async function AlgorithmPage({ params }: PageProps<'/learn/[id]'>
 
       <header className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-end">
         <div>
-          <h1 className="font-display tracking-[-0.02em] text-4xl font-semibold text-frost md:text-6xl">{info.name}</h1>
+          <h1 className="font-display tracking-[-0.02em] text-4xl font-semibold text-frost md:text-6xl"><Title name={info.name} /></h1>
           <p className="mt-5 max-w-xl text-lg text-frost/80">{info.summary}</p>
         </div>
         <div className="panel overflow-x-auto px-6 py-5 text-lg text-frost">
@@ -134,10 +142,6 @@ export default async function AlgorithmPage({ params }: PageProps<'/learn/[id]'>
               .
             </p>
           </div>
-        ) : algorithm.kind === 'bandit' ? (
-          <BanditLab />
-        ) : algorithm.kind === 'matrix' ? (
-          <MatrixLab />
         ) : (
           <LessonLab algorithm={algorithm.id} />
         )}

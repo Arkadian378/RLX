@@ -10,20 +10,21 @@ import Link from 'next/link';
 import { FAMILIES, LESSONS } from '@/rl/registry';
 
 const W = 1200;
-const H = 600;
+const H = 620;
 
 /** Where things sit, by hand: each family, then the algorithms around it in registry order. */
 const PLACE: Record<string, { hub: [number, number]; around: [number, number][] }> = {
-  bandits: { hub: [80, 330], around: [[62, 205]] },
-  dp: { hub: [215, 215], around: [[125, 95], [250, 62], [335, 130]] },
-  mc: { hub: [330, 385], around: [[225, 470]] },
-  td: { hub: [465, 240], around: [[405, 105], [515, 72], [585, 150]] },
-  nstep: { hub: [565, 400], around: [[455, 480]] },
-  planning: { hub: [700, 225], around: [[655, 75], [760, 62], [850, 105], [825, 185]] },
-  approx: { hub: [705, 430], around: [[600, 545]] },
-  traces: { hub: [820, 335], around: [[765, 525], [860, 560]] },
-  deep: { hub: [965, 415], around: [[935, 520], [1010, 548], [1080, 515], [1140, 440], [1090, 365], [925, 305]] },
-  marl: { hub: [1035, 215], around: [[935, 135], [975, 55], [1085, 45], [1160, 120], [1125, 268]] },
+  bandits: { hub: [65, 330], around: [[62, 205]] },
+  mdp: { hub: [165, 425], around: [[90, 525]] },
+  dp: { hub: [235, 240], around: [[135, 110], [225, 65], [310, 110]] },
+  mc: { hub: [345, 400], around: [[285, 515]] },
+  td: { hub: [475, 260], around: [[388, 165], [420, 65], [505, 45], [585, 85], [612, 175]] },
+  nstep: { hub: [565, 415], around: [[465, 500]] },
+  planning: { hub: [715, 265], around: [[685, 85], [775, 45], [860, 95], [845, 190]] },
+  approx: { hub: [700, 445], around: [[605, 555]] },
+  traces: { hub: [825, 360], around: [[765, 540], [840, 490]] },
+  deep: { hub: [985, 420], around: [[900, 525], [965, 572], [1045, 560], [1115, 578], [1160, 520], [1115, 445], [1090, 365], [905, 290]] },
+  marl: { hub: [1035, 215], around: [[945, 145], [975, 55], [1085, 45], [1160, 120], [1105, 268]] },
 };
 
 interface Node {

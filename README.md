@@ -19,17 +19,19 @@ npm install
 npm run dev        # http://localhost:3000
 ```
 
-- **Learn** (`/learn`): the path through RL in the order of Sutton & Barto. Each algorithm has a card with:
-  - its update rule;
-  - an explanation, written in `web/content/algorithms/<id>.md`;
-  - a lab running on the page.
+- **Learn** (`/learn`): a journey from bandits to multi-agent RL, 32 lessons in the order of Sutton & Barto. Each lesson has:
+  - its update rule, and an explanation written in `web/content/algorithms/<id>.md`;
+  - a lab running on the page, with a mission: something to reach by training the agent, checked by the lab itself;
+  - a quiz, written in `web/content/quizzes/<id>.md`. Many questions come with an experiment that shows the answer.
+- **Progress**: a lesson is complete with its mission and its quiz. The site remembers where you are, in your browser only: no accounts, no server.
+- **Review** (`/review`): the questions you have answered come back after longer and longer pauses.
 - **Lab** (`/lab`): any algorithm, in three kinds of world: grids, teams on a grid, and continuous worlds (Mountain Car, CartPole, Pendulum, Acrobot, a rocket to land). You can:
   - draw your own grid, even while the agent is learning on it;
   - compare two agents side by side;
   - watch the greedy policy, or send many agents at once;
   - play the world yourself, or challenge the agent;
   - go back in time over the whole training;
-  - run many seeds, or sweep a parameter, on every core of the computer (on grids);
+  - run many seeds, or sweep a parameter, on every core of the computer;
   - look inside the networks while they learn;
   - share the whole experiment as a link.
 - **Every hyperparameter is a slider.** It acts on the next update, so you can change γ, α or ε in the middle of training.
@@ -39,7 +41,7 @@ npm run dev        # http://localhost:3000
 | `npm run dev` | development server |
 | `npm test` | algorithm tests (Node's test runner) |
 | `npm run typecheck` / `npm run lint` | TypeScript and ESLint |
-| `npm run build` | static export to `web/out/`, ready for any static host |
+| `npm run build` | static export to `web/out/`, ready for any static host. Set `NEXT_PUBLIC_SITE_URL` to the address of the site, for link previews and the sitemap |
 
 ## The library
 

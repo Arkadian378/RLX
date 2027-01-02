@@ -4,10 +4,13 @@ import { notFound } from 'next/navigation';
 import { ArrowLeft, ArrowRight, FileCode2, PenLine } from 'lucide-react';
 import LessonQuiz from '@/components/journey/LessonQuiz';
 import LessonSteps from '@/components/journey/LessonSteps';
+import ReadingPlace from '@/components/journey/ReadingPlace';
 import LessonLab from '@/components/lab/LessonLab';
+import LiveFigure from '@/components/lab/LiveFigure';
+import FitTex from '@/components/site/FitTex';
 import Markdown from '@/components/site/Markdown';
 import Tex from '@/components/site/Tex';
-import { explanation, quizOf } from '@/lib/content';
+import { explanation, listings, quizOf } from '@/lib/content';
 import { paperUrl } from '@/lib/papers';
 import { SITE, preview, sourceUrl } from '@/lib/site';
 import { ALGORITHMS, FAMILIES, LESSONS } from '@/rl/registry';
@@ -20,6 +23,7 @@ const SOURCES: Record<string, [string | null, string]> = {
   policy_iteration: ['python/rlx/algorithms/dp/policy_iteration.py', 'web/src/rl/algorithms/dp.ts'],
   value_iteration: ['python/rlx/algorithms/dp/value_iteration.py', 'web/src/rl/algorithms/dp.ts'],
   mc_control: ['python/rlx/algorithms/mc/mc_control.py', 'web/src/rl/algorithms/mc.ts'],
+  off_policy_mc: [null, 'web/src/rl/algorithms/off_policy.ts'],
   sarsa: ['python/rlx/algorithms/td/td_control.py', 'web/src/rl/algorithms/td.ts'],
   q_learning: ['python/rlx/algorithms/td/td_control.py', 'web/src/rl/algorithms/td.ts'],
   expected_sarsa: ['python/rlx/algorithms/td/td_control.py', 'web/src/rl/algorithms/td.ts'],
@@ -31,6 +35,7 @@ const SOURCES: Record<string, [string | null, string]> = {
   prioritized_sweeping: [null, 'web/src/rl/algorithms/sweeping.ts'],
   mcts: [null, 'web/src/rl/algorithms/mcts.ts'],
   semi_gradient_sarsa: [null, 'web/src/rl/algorithms/semi_gradient.ts'],
+  deadly_triad: [null, 'web/src/rl/algorithms/triad.ts'],
   sarsa_lambda: [null, 'web/src/rl/algorithms/traces.ts'],
   q_lambda: [null, 'web/src/rl/algorithms/traces.ts'],
   dqn: [null, 'web/src/rl/algorithms/dqn.ts'],
@@ -45,6 +50,7 @@ const SOURCES: Record<string, [string | null, string]> = {
   value_decomposition: [null, 'web/src/rl/algorithms/vdn.ts'],
   qmix: [null, 'web/src/rl/algorithms/qmix.ts'],
   vdn_vs_qmix: [null, 'web/src/rl/matrix.ts'],
+  self_play: [null, 'web/src/rl/algorithms/self_play.ts'],
   muzero: [null, 'web/src/rl/algorithms/muzero.ts'],
 };
 
@@ -70,7 +76,7 @@ export default async function AlgorithmPage({ params }: PageProps<'/learn/[id]'>
   /** The algorithm behind the lab; missing while the lesson is upcoming. */
   const algorithm = ALGORITHMS.find((a) => a.id === id);
   const family = FAMILIES.find((f) => f.id === info.family);
-  const [text, questions] = await Promise.all([explanation(id), quizOf(id)]);
+  const [text, questions, code] = await Promise.all([explanation(id), quizOf(id), listings([id])]);
   const i = LESSONS.indexOf(info);
   const prev = LESSONS[i - 1];
   const next = LESSONS[i + 1];
@@ -78,6 +84,7 @@ export default async function AlgorithmPage({ params }: PageProps<'/learn/[id]'>
 
   return (
     <article>
+      <ReadingPlace />
       <LessonSteps lesson={id} quiz={questions.length > 0} />
       <div className="mx-auto max-w-7xl px-5 py-12">
       <Link href="/learn" className="eyebrow flex items-center gap-2 text-steel hover:text-blush">
@@ -89,14 +96,16 @@ export default async function AlgorithmPage({ params }: PageProps<'/learn/[id]'>
           <h1 className="font-display tracking-[-0.02em] text-4xl font-semibold text-frost md:text-6xl"><Title name={info.name} /></h1>
           <p className="mt-5 max-w-xl text-lg text-frost/80">{info.summary}</p>
         </div>
-        <div className="panel overflow-x-auto px-6 py-5 text-lg text-frost">
+        <div className="panel min-w-0 px-4 py-5 sm:px-6 text-lg text-frost">
           <p className="eyebrow mb-3 text-steel">
             The update,{' '}
             <a href={paperUrl(info.reference)} target="_blank" rel="noreferrer" className="underline decoration-line underline-offset-4 hover:text-blush">
               {info.reference}
             </a>
           </p>
-          <Tex math={info.rule} display />
+          <FitTex>
+            <Tex math={info.rule} display />
+          </FitTex>
         </div>
       </header>
 
@@ -107,7 +116,7 @@ export default async function AlgorithmPage({ params }: PageProps<'/learn/[id]'>
               <p className="mb-6 text-sm text-steel">
                 Explained by <span className="text-frost">{SITE.author}</span>
               </p>
-              <Markdown source={text} />
+              <Markdown source={text} live={(live) => <LiveFigure lesson={id} live={live} />} />
             </>
           ) : (
             <div className="panel flex items-start gap-4 border-dashed p-6">
@@ -152,7 +161,7 @@ export default async function AlgorithmPage({ params }: PageProps<'/learn/[id]'>
             </p>
           </div>
         ) : (
-          <LessonLab algorithm={algorithm.id} />
+          <LessonLab algorithm={algorithm.id} listings={code} />
         )}
       </section>
 

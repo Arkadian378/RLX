@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --import tsx --test src/rl/reference.test.ts src/rl/learn.test.ts src/rl/deep.test.ts src/rl/control.test.ts src/rl/continuous.test.ts src/rl/prediction.test.ts src/rl/matrix.test.ts src/rl/team.test.ts src/rl/curve.test.ts src/components/lab/film.test.ts src/components/lab/share.test.ts src/components/lab/study.test.ts src/components/lab/link-values.test.ts src/lib/missions.test.ts src/lib/progress.test.ts src/lib/quiz.test.ts",
+    "test": "node --import tsx --test src/rl/reference.test.ts src/rl/learn.test.ts src/rl/deep.test.ts src/rl/control.test.ts src/rl/continuous.test.ts src/rl/prediction.test.ts src/rl/matrix.test.ts src/rl/team.test.ts src/rl/chase.test.ts src/rl/off_policy.test.ts src/rl/curve.test.ts src/components/lab/film.test.ts src/components/lab/share.test.ts src/components/lab/study.test.ts src/components/lab/link-values.test.ts src/lib/missions.test.ts src/lib/progress.test.ts src/lib/quiz.test.ts src/lib/formulas.test.ts src/lib/explanation.test.tsx",
     "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {
@@ -22,6 +22,7 @@
     "react-dom": "19.3.1",
     "react-markdown": "^10.1.0",
     "rehype-katex": "^7.0.1",
+    "remark-gfm": "^4.0.1",
     "remark-math": "^6.0.0",
     "three": "~0.187.0",
     "zustand": "^5.1.0"

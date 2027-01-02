@@ -27,3 +27,6 @@ Thumbs.db
 # Context for coding agents: kept local, copied by hand between machines
 /AGENTS.md
 /CLAUDE.md
+
+# The author's desk, for writing the explanations: only on his machines
+/studio/

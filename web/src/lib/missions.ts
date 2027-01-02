@@ -53,6 +53,10 @@ export const MISSIONS: Record<string, LessonMission> = {
     world: 'gridworld',
     goal: { mean: 2 },
   },
+  off_policy_mc: {
+    text: 'In the loop, find a behaviour with which the ordinary estimate is off by less than 0.1 after 1000 episodes, on average.',
+    hint: 'Its variance is infinite when the ratio grows faster than long episodes get rare. They go on 9 times in 10.',
+  },
   td_prediction: {
     text: 'Find a step size that brings the average error of TD(0) under 0.04 after 100 episodes.',
     hint: 'Large steps learn fast and never settle. Small ones settle, if they have the time.',
@@ -112,6 +116,9 @@ export const MISSIONS: Record<string, LessonMission> = {
     text: 'Get the car up the hill in 160 steps on average. Every step costs 1, so that is a mean return of -160.',
     world: 'mountaincar',
     goal: { mean: -160 },
+  },
+  deadly_triad: {
+    text: 'Make the values explode: a weight beyond 1000. Then take away one of the three ingredients, and watch 2000 steps in which they never do.',
   },
   sarsa_lambda: {
     text: 'Reach a mean return of 2 in GridWorld within the first 30 episodes. Without traces it takes more than 50.',
@@ -189,5 +196,11 @@ export const MISSIONS: Record<string, LessonMission> = {
   vdn_vs_qmix: {
     text: 'Train both on the two-step game until QMIX gets the most the game can pay, and VDN does not.',
     hint: 'Leave the sliders where they are and give them a thousand games.',
+  },
+  self_play: {
+    text: 'Reach a mean return of 0.3 for the hunters in the courtyard: quick catches, against a prey that is learning to run.',
+    hint: 'It goes up and down: each side is waiting for the other to make a mistake. Thousands of episodes at full speed.',
+    world: 'courtyard',
+    goal: { mean: 0.3 },
   },
 };

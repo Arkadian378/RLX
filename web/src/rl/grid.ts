@@ -62,6 +62,8 @@ export interface GridConfig {
   name?: string;
   /** A world that does not stay the same: after this many steps the map becomes another (same size). */
   change?: { after: number; layout: readonly string[] };
+  /** For several agents: hunters and a prey, instead of a team (see chase.ts). */
+  chase?: boolean;
 }
 
 export class GridEnv {

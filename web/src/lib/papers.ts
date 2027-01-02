@@ -10,6 +10,7 @@ const PAPERS: Record<string, string> = {
   'Yu et al. 2022': 'https://arxiv.org/abs/2103.01955',
   'Sunehag et al. 2018': 'https://arxiv.org/abs/1706.05296',
   'Rashid et al. 2018': 'https://arxiv.org/abs/1803.11485',
+  'Bansal et al. 2018': 'https://arxiv.org/abs/1710.03748',
 };
 const BOOK = 'http://incompleteideas.net/book/the-book-2nd.html';
 

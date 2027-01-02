@@ -18,6 +18,7 @@ import { MAPPO } from './algorithms/mappo';
 import { MonteCarloControl } from './algorithms/mc';
 import { MCTS } from './algorithms/mcts';
 import { NStepSarsa } from './algorithms/nstep';
+import { OffPolicyMC } from './algorithms/off_policy';
 import { MuZero } from './algorithms/muzero';
 import { PPO } from './algorithms/ppo';
 import { QMIX } from './algorithms/qmix';
@@ -26,12 +27,13 @@ import { PrioritizedSweeping } from './algorithms/sweeping';
 import { RandomAgent } from './algorithms/random';
 import { Reinforce } from './algorithms/reinforce';
 import { SAC } from './algorithms/sac';
+import { SelfPlay } from './algorithms/self_play';
 import { DoubleQLearning, ExpectedSarsa, QLearning, Sarsa } from './algorithms/td';
 import { SarsaLambda, WatkinsQ } from './algorithms/traces';
 import { VDN } from './algorithms/vdn';
 
-/** `team`: several agents learning in the same world (see team.ts). `control`: only for continuous worlds (control.ts). `matrix`: a duel over tables of payoffs (matrix.ts). `mdp` and `prediction`: lessons with a lab of their own, before any control. */
-export type Kind = 'online' | 'planning' | 'bandit' | 'team' | 'control' | 'matrix' | 'mdp' | 'prediction';
+/** `team`: several agents learning in the same world (see team.ts). `control`: only for continuous worlds (control.ts). `matrix`: a duel over tables of payoffs (matrix.ts). `mdp`, `prediction` and `triad`: lessons with a lab of their own, and no control. */
+export type Kind = 'online' | 'planning' | 'bandit' | 'team' | 'control' | 'matrix' | 'mdp' | 'prediction' | 'triad';
 
 export interface ParamSpec {
   key: string;
@@ -67,7 +69,7 @@ export const FAMILIES: FamilyInfo[] = [
   { id: 'td', label: 'Temporal-difference learning', chapter: 'S&B ch. 6' },
   { id: 'nstep', label: 'n-step bootstrapping', chapter: 'S&B ch. 7' },
   { id: 'planning', label: 'Planning and learning', chapter: 'S&B ch. 8' },
-  { id: 'approx', label: 'Function approximation', chapter: 'S&B ch. 9 and 10' },
+  { id: 'approx', label: 'Function approximation', chapter: 'S&B ch. 9 to 11' },
   { id: 'traces', label: 'Eligibility traces', chapter: 'S&B ch. 12' },
   { id: 'deep', label: 'Deep reinforcement learning', chapter: 'S&B ch. 13 and research papers' },
   { id: 'marl', label: 'Multi-agent reinforcement learning', chapter: 'Research papers' },
@@ -105,6 +107,8 @@ export interface AlgorithmInfo extends LessonInfo {
   };
   /** For the `team` kind, instead of `make`. */
   makeTeam?: (env: TeamEnv, params: Params, seed?: number) => TeamAgent;
+  /** Whether it can be among hunters and prey (chase.ts), where there is no common reward: `only` there, or there `too`. */
+  chase?: 'only' | 'too';
 }
 
 const gamma = (d = 0.99): ParamSpec => ({
@@ -267,6 +271,19 @@ export const ALGORITHMS: AlgorithmInfo[] = [
     params: [gamma(), alpha(), epsilon()],
     defaultEnv: 'gridworld',
     make: tabular(MonteCarloControl),
+  },
+  {
+    id: 'off_policy_mc',
+    name: 'Off-policy Monte Carlo',
+    family: 'mc',
+    reference: 'S&B 5.5-5.7',
+    kind: 'online',
+    unit: 'episode',
+    summary: 'Learn about one policy from the episodes of another, by weighing how likely each one was.',
+    rule: '\\begin{aligned}\\rho &= \\prod_{k=t}^{T-1} \\frac{\\pi(A_k\\mid S_k)}{b(A_k\\mid S_k)} \\\\ \\underbrace{V = \\frac{\\sum \\rho\\,G}{n}}_{\\text{ordinary}} &\\qquad \\underbrace{V = \\frac{\\sum \\rho\\,G}{\\sum \\rho}}_{\\text{weighted}}\\end{aligned}',
+    params: [gamma(), { ...epsilon(0.3), min: 0.01, hint: 'Probability of a random action of the behaviour. The target never explores.' }],
+    defaultEnv: 'gridworld',
+    make: tabular(OffPolicyMC),
   },
   {
     id: 'td_prediction',
@@ -448,6 +465,22 @@ export const ALGORITHMS: AlgorithmInfo[] = [
     },
   },
   {
+    id: 'deadly_triad',
+    name: 'The deadly triad',
+    family: 'approx',
+    reference: 'S&B 11.2-11.7',
+    kind: 'triad',
+    unit: 'step',
+    summary: 'Approximation, bootstrapping, off-policy: fine in pairs, together they send the values to infinity.',
+    rule: '\\mathbf{w} \\leftarrow \\mathbf{w} + \\alpha\\,\\rho\\,\\big[R + \\gamma\\,\\hat v(S\',\\mathbf{w}) - \\hat v(S,\\mathbf{w})\\big]\\,\\nabla \\hat v(S,\\mathbf{w})',
+    params: [
+      { ...gamma(0.99), min: 0.5, hint: 'How much the next guess weighs in the target. The lower, the weaker the loop.' },
+      { ...alpha(0.01), min: 0.001, max: 0.03, step: 0.001, hint: 'How far each step moves the weights.' },
+      { key: 'beta', label: 'step size of the correction', symbol: '\\beta', min: 0.005, max: 0.1, step: 0.005, default: 0.05, hint: 'For TDC: how fast the second weights learn.' },
+    ],
+    defaultEnv: '',
+  },
+  {
     id: 'sarsa_lambda',
     name: 'SARSA(λ)',
     family: 'traces',
@@ -621,6 +654,7 @@ export const ALGORITHMS: AlgorithmInfo[] = [
     params: [gamma(0.95), alpha(0.2), epsilon()],
     defaultEnv: 'switch',
     makeTeam: team(IndependentQLearning),
+    chase: 'too',
   },
   {
     id: 'centralised_critics',
@@ -673,6 +707,25 @@ export const ALGORITHMS: AlgorithmInfo[] = [
     params: [{ ...gamma(1) }, { ...lr() }, { ...epsilon(1), hint: 'Probability of a random action. At 1 the team tries every joint action equally often, as in the paper.' }],
     defaultEnv: 'two_step',
   },
+  {
+    id: 'self_play',
+    name: 'Self-play',
+    family: 'marl',
+    reference: 'Bansal et al. 2018',
+    kind: 'team',
+    unit: 'episode',
+    summary: 'Hunters and a prey teach each other: every time one side gets better, the other has to.',
+    rule: '\\begin{aligned}r_{\\text{prey}} &= -\\,r_{\\text{hunters}} \\\\ \\text{opponent} &\\sim \\begin{cases}\\text{one of its past versions} & \\text{with probability } p \\\\ \\text{the latest} & \\text{otherwise}\\end{cases}\\end{aligned}',
+    params: [
+      gamma(0.95),
+      alpha(0.2),
+      epsilon(),
+      { key: 'past', label: 'games against the past', symbol: 'p', min: 0, max: 1, step: 0.05, default: 0.3, hint: 'Probability that one side plays as it was some time ago, and only the other learns. 0: always the latest.' },
+    ],
+    defaultEnv: 'courtyard',
+    makeTeam: team(SelfPlay),
+    chase: 'only',
+  },
 ];
 
 /**
@@ -710,6 +763,9 @@ export const controlParams = (info: AlgorithmInfo, world: string): Params => ({ 
 
 /** Whether an algorithm can live in a continuous world: one that gives a push needs a world with one push. */
 export const livesIn = (info: AlgorithmInfo, env: ControlEnv): boolean => !!info.control && (!info.control.continuous || env.steers);
+
+/** Whether a multi-agent algorithm can live in a world: a chase has no team to share a reward with. */
+export const fitsChase = (info: AlgorithmInfo | undefined, chase = false): boolean => !!info?.makeTeam && (chase ? !!info.chase : info.chase !== 'only');
 
 export function makeControlAgent(id: string, env: ControlEnv, params?: Params, seed?: number): ControlAgent {
   const info = getAlgorithm(id);

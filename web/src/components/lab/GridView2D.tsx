@@ -259,6 +259,15 @@ function drawGrid(
     }
   }
 
+  // The cell that the formula is speaking of
+  if (engine.spot !== null && engine.spot < env.nStates) {
+    const [r, c] = env.toCell(engine.spot);
+    ctx.strokeStyle = css(C.blush);
+    ctx.lineWidth = Math.max(2, 4 * k);
+    roundRect(ctx, x0 + c * cell + gap / 2, y0 + r * cell + gap / 2, cell - gap, cell - gap, cell * 0.08);
+    ctx.stroke();
+  }
+
   // Trail of the last episode, one per agent
   const trails = crowd || bare || !options.trail ? [] : engine.trails(index);
   trails.forEach((trail, i) => {

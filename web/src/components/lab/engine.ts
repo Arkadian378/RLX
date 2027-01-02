@@ -4,13 +4,14 @@
  * the world and its editing, the episodes played back for "watch" and "crowd",
  * the visitor's own game, and what the views need to paint.
  */
-import type { NetworkInfo, Params } from '@/rl/agent';
+import { PlanningAgent, type NetworkInfo, type Params, type Update } from '@/rl/agent';
 import type { Input } from '@/rl/nn';
 import type { TreeNode } from '@/rl/algorithms/mcts';
 import { ENV_PRESETS, getPreset } from '@/rl/envs';
 import { ACTIONS, GridEnv, type GridConfig, type GridRewards, type Tile } from '@/rl/grid';
-import { defaultParams, getAlgorithm, makeAgent, makeTeamAgent, type AlgorithmInfo } from '@/rl/registry';
-import { TEAM_ACTIONS, TeamEnv, TeamTrainer, look } from '@/rl/team';
+import { makeTeamEnv, roleOf } from '@/rl/chase';
+import { defaultParams, fitsChase, getAlgorithm, makeAgent, makeTeamAgent, type AlgorithmInfo } from '@/rl/registry';
+import { TEAM_ACTIONS, TeamTrainer, look } from '@/rl/team';
 import { Trainer, type Rollout } from '@/rl/trainer';
 import { paramsFor, type Shared } from './share';
 import type { Insight, Memories, WorldMap } from './insight';
@@ -31,6 +32,8 @@ export interface WorldConfig {
   maxSteps: number;
   /** What it turns into, and after how many steps of each agent (see GridConfig). */
   change?: GridConfig['change'];
+  /** Hunters and a prey. */
+  chase?: boolean;
 }
 
 export interface Pane {
@@ -97,6 +100,7 @@ export function worldFromPreset(id: string): WorldConfig {
     slip: c.slip ?? 0,
     maxSteps: c.maxSteps ?? 200,
     change: c.change,
+    chase: c.chase,
   };
 }
 
@@ -105,6 +109,8 @@ export class LabEngine extends Player<Pane> implements Insight {
   /** Preset the world came from, or 'custom' once edited. */
   worldId: string;
   playback: Playback = null;
+  /** A cell to point out on the board: the one a term of the formula speaks of. */
+  spot: number | null = null;
   /** In a team, whose beliefs the tiles show. */
   eyes = 0;
   /** Manual control: the visitor is the agent. */
@@ -137,8 +143,9 @@ export class LabEngine extends Player<Pane> implements Insight {
     if (!info) throw new Error(`Unknown algorithm ${algoId}`);
     const p = { ...defaultParams(info), ...params };
     if (this.team) {
-      const { layout, rewards, maxSteps } = this.world;
-      const teamEnv = new TeamEnv({ layout, rewards, maxSteps, name: this.worldId });
+      const { layout, rewards, maxSteps, chase } = this.world;
+      if (!fitsChase(info, chase)) throw new Error(`${info.name} cannot live in this world.`);
+      const teamEnv = makeTeamEnv({ layout, rewards, maxSteps, chase, name: this.worldId }, this.seed);
       const agent = makeTeamAgent(algoId, teamEnv, p, this.seed);
       return this.challenge(this.filmed({ info, params: agent.params, env: teamEnv.grid, trainer: new TeamTrainer(teamEnv, agent), playback: null, film: new Film() }));
     }
@@ -148,7 +155,7 @@ export class LabEngine extends Player<Pane> implements Insight {
   }
 
   get crowdLabel(): string {
-    return this.team ? 'Send 100 teams' : 'Send 100 agents';
+    return this.chase ? 'Play 100 chases' : this.team ? 'Send 100 teams' : 'Send 100 agents';
   }
 
   get canPlay(): boolean {
@@ -161,6 +168,7 @@ export class LabEngine extends Player<Pane> implements Insight {
 
   protected live() {
     super.live();
+    this.spot = null;
     this.playback = null;
     this.play = null;
   }
@@ -190,10 +198,11 @@ export class LabEngine extends Player<Pane> implements Insight {
       return kind && (kind === 'team') === this.team && (kind === 'team' || kind === 'online' || kind === 'planning') ? id : undefined;
     };
     const main = fixed ?? belongs(link.algo) ?? this.panes[this.panes.length - 1].info.id;
-    const versus = belongs(link.versus);
     const before = { world: this.world, worldId: this.worldId };
     if (link.world) [this.world, this.worldId] = [link.world, 'custom'];
     else if (link.worldId) [this.world, this.worldId] = [worldFromPreset(link.worldId), link.worldId];
+    this.moveIfUnfit(main);
+    const versus = this.team && !fitsChase(getAlgorithm(link.versus ?? ''), this.chase) ? undefined : belongs(link.versus);
     this.pause();
     this.live();
     this.eyes = 0;
@@ -216,13 +225,31 @@ export class LabEngine extends Player<Pane> implements Insight {
   setAlgorithm(index: number, algoId: string) {
     this.pause();
     this.live();
-    this.panes[index] = this.makePane(algoId);
+    if (this.moveIfUnfit(algoId)) {
+      // In the new world the other agent has to start again too, if it can live there.
+      this.panes = this.panes.map((p, i) => this.makePane(i === index ? algoId : fitsChase(p.info, this.chase) ? p.info.id : 'independent_learners'));
+    } else this.panes[index] = this.makePane(algoId);
     this.notify();
+  }
+
+  /** Hunters and prey, instead of one agent or a team. */
+  get chase(): boolean {
+    return !!this.world.chase;
+  }
+
+  /** Go to the world of an algorithm that cannot live in this one. True if it had to. */
+  private moveIfUnfit(algoId: string): boolean {
+    const info = getAlgorithm(algoId);
+    if (!this.team || !info || fitsChase(info, this.chase)) return false;
+    this.worldId = info.defaultEnv;
+    this.world = worldFromPreset(info.defaultEnv);
+    this.eyes = 0;
+    return true;
   }
 
   setComparing(on: boolean) {
     const main = this.panes[this.panes.length - 1].info.id;
-    const rivalId = !this.team ? 'random' : main === 'independent_learners' ? 'value_decomposition' : 'independent_learners';
+    const rivalId = !this.team ? 'random' : main !== 'independent_learners' ? 'independent_learners' : this.chase ? 'self_play' : 'value_decomposition';
     this.pause();
     this.live();
     if (on && this.panes.length === 1) this.panes.unshift(this.makePane(rivalId));
@@ -373,8 +400,9 @@ export class LabEngine extends Player<Pane> implements Insight {
     for (let i = 0; i < runs.length; i += size) {
       const group = runs.slice(i, i + size);
       if (t < group[0].states.length - 1) continue;
-      const fates = group.map((r) => this.fate(pane.env, r));
-      if (fates.every((f) => f === 'goal')) goal++;
+      const fates = group.map((r, k) => this.fate(pane.env, r, k));
+      if (this.chase ? fates[0] === 'goal' : fates.every((f) => f === 'goal')) goal++;
+      else if (this.chase) out++;
       else if (fates.includes('hole')) fell++;
       else out++;
       total += group[0].ret;
@@ -384,7 +412,11 @@ export class LabEngine extends Player<Pane> implements Insight {
     return { goal, fell, out, finished, n, meanReturn: finished === n && n ? total / n : null };
   }
 
-  private fate(env: GridEnv, r: Rollout): Marker['fate'] {
+  private fate(env: GridEnv, r: Rollout, agent = 0): Marker['fate'] {
+    if (this.chase) {
+      const prey = agent === this.nAgents - 1;
+      return r.terminated ? (prey ? 'hole' : 'goal') : prey ? 'goal' : 'timeout';
+    }
     if (!r.terminated) return 'timeout';
     return env.tile(r.states[r.states.length - 1]) === 'G' ? 'goal' : 'hole';
   }
@@ -427,7 +459,7 @@ export class LabEngine extends Player<Pane> implements Insight {
         const last = r.states.length - 1;
         const i = Math.min(last, Math.floor(t));
         // In a team some get home before the others: they are done even if the episode is not.
-        if (i === last || (r.terminated && r.states[i] === r.states[last])) return at(r.states[i], agent, this.fate(env, r));
+        if (i === last || (!this.chase && r.terminated && r.states[i] === r.states[last])) return at(r.states[i], agent, this.fate(env, r, agent));
         const f = t - i;
         const [r0, c0] = env.toCell(r.states[i]);
         const [r1, c1] = env.toCell(r.states[i + 1]);
@@ -458,6 +490,35 @@ export class LabEngine extends Player<Pane> implements Insight {
     }
     if (this.stepping || (!this.running && tr.current.length > 1)) return [tr.current];
     return [tr.lastEpisode];
+  }
+
+  // ------------------------------------------------------------ one step at a time
+  protected follow(closely: boolean): void {
+    for (const { trainer } of this.panes) if (trainer instanceof Trainer) trainer.agent.explain = closely;
+  }
+
+  /** The numbers of the last update of a pane, while the steps can be followed. */
+  update(index: number): Update | null {
+    const { trainer } = this.panes[index];
+    return trainer instanceof Trainer && this.rewind === null ? trainer.agent.lastUpdate : null;
+  }
+
+  /** The planner of a pane, which updates every state at once. */
+  planner(index: number): PlanningAgent | null {
+    const { trainer } = this.panes[index];
+    return trainer instanceof Trainer && trainer.agent instanceof PlanningAgent ? trainer.agent : null;
+  }
+
+  point(state: number | null) {
+    if (state === this.spot) return;
+    this.spot = state;
+    this.notify();
+  }
+
+  /** What an agent of the team is called. */
+  role(agent: number): string {
+    const { trainer } = this.panes[this.panes.length - 1];
+    return trainer instanceof TeamTrainer ? roleOf(trainer.env, agent) : 'agent';
   }
 
   // ------------------------------------------------------------ what they believe

@@ -56,6 +56,7 @@ export function encode(s: Shared): string {
     q.set('r', [step, goal, hole, cliff].map(short).join('_'));
     q.set('slip', short(s.world.slip));
     q.set('limit', String(s.world.maxSteps));
+    if (s.world.chase) q.set('chase', '1');
   } else if (s.controlId ?? s.worldId) q.set('w', (s.controlId ?? s.worldId)!);
   params(s.algo, s.params, '');
   if (s.versus) q.set('vs', s.versus);
@@ -69,8 +70,9 @@ export function encode(s: Shared): string {
 
 /** Read a link. Anything unknown or out of range is dropped: links are typed by people too. */
 export function decode(hash: string): Shared | null {
+  // What has no = is the name of a place on the page, such as a footnote: not an experiment.
+  if (!hash.includes('=')) return null;
   const q = new URLSearchParams(hash.replace(/^#/, ''));
-  if (![...q.keys()].length) return null;
   /** Only who can live in a lab with an engine: not the bandits, nor the lessons with a lab of their own. */
   const known = (id: string | null) => {
     const info = id ? getAlgorithm(id) : undefined;
@@ -129,6 +131,7 @@ function worldIn(q: URLSearchParams): WorldConfig | undefined {
     rewards: { step, goal, hole, cliff },
     slip: slip >= 0 && slip <= 1 ? slip : 0,
     maxSteps: limit >= 1 ? Math.min(5000, limit) : 200,
+    ...(q.get('chase') === '1' && { chase: true }),
   };
 }
 

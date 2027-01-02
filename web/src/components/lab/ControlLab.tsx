@@ -21,6 +21,7 @@ import ShareButton from './ShareButton';
 import Transport from './Transport';
 import StudyPanel from './StudyPanel';
 import { Chip, Section, Segmented } from './ui';
+import VideoButton from './VideoButton';
 
 const loading = () => <div className="grid h-full w-full place-items-center font-mono text-xs text-steel">Loading 3D…</div>;
 const Stage = dynamic(() => import('./ControlScene').then((m) => m.Stage), { ssr: false, loading });
@@ -109,8 +110,8 @@ export default function ControlLab({ algorithm, mission }: { algorithm?: string;
       <section className="min-w-0 space-y-4">
         {mission && algorithm && <EngineMission lesson={algorithm} mission={mission} engine={engine} />}
         <div className="panel overflow-hidden">
-          <Hud engine={engine} />
-          <div className="viewport h-[46vh] min-h-72 bg-ink" data-live={engine.lively}>
+          <Hud engine={engine} root={root} />
+          <div data-film className="viewport h-[46vh] min-h-72 bg-ink" data-live={engine.lively}>
             {engine.play && <ControlPad engine={engine} />}
             <Stage engine={engine} />
           </div>
@@ -125,7 +126,7 @@ export default function ControlLab({ algorithm, mission }: { algorithm?: string;
               across: {dims[plane[0]].name} · away: {dims[plane[1]].name} · height: V(s)
             </span>
           </div>
-          <div className="viewport h-[42vh] min-h-72 bg-ink" data-live={engine.running}>
+          <div data-film className="viewport h-[42vh] min-h-72 bg-ink" data-live={engine.running}>
             <Landscape engine={engine} />
           </div>
         </div>
@@ -164,7 +165,7 @@ function Analysis({ engine }: { engine: ControlEngine }) {
   );
 }
 
-function Hud({ engine }: { engine: ControlEngine }) {
+function Hud({ engine, root }: { engine: ControlEngine; root: React.RefObject<HTMLElement | null> }) {
   const { stage, main } = engine;
   const score = stage && engine.score();
   let status = !engine.trained ? 'untrained' : engine.running ? 'learning' : 'paused';
@@ -209,6 +210,7 @@ function Hud({ engine }: { engine: ControlEngine }) {
             )}
           </>
         )}
+        <VideoButton engine={engine} root={root} world={CONTROL_PRESETS.find((p) => p.id === engine.worldId)!.label} />
         <ShareButton link={() => encode(snapshot(engine))} />
       </div>
     </div>

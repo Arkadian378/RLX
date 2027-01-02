@@ -12,10 +12,11 @@ import dynamic from 'next/dynamic';
 import { Box, Pencil, Shuffle } from 'lucide-react';
 import EngineMission from '@/components/journey/EngineMission';
 import { useWebGL } from '@/components/scene/webgl';
+import type { Listing } from '@/lib/listing';
 import type { LabMission } from '@/lib/missions';
-import { ENV_PRESETS, TEAM_PRESETS } from '@/rl/envs';
+import { CHASE_PRESETS, ENV_PRESETS, TEAM_PRESETS } from '@/rl/envs';
 import { TILES, type Tile } from '@/rl/grid';
-import { ALGORITHMS, RANDOM_BASELINE, getAlgorithm } from '@/rl/registry';
+import { ALGORITHMS, RANDOM_BASELINE, fitsChase, getAlgorithm } from '@/rl/registry';
 import { SIGHT } from '@/rl/team';
 import Chart from './Chart';
 import { TEAM, accentOf, css, fmt } from './colors';
@@ -25,9 +26,12 @@ import ParamSlider from './ParamSlider';
 import PlayPad from './PlayPad';
 import { decode, encode, snapshot } from './share';
 import ShareButton from './ShareButton';
+import StepPanel, { explains } from './StepPanel';
 import StudyPanel from './StudyPanel';
+import TournamentPanel, { playerOf } from './TournamentPanel';
 import Transport from './Transport';
 import { Btn, Chip, NumberField, Section, Segmented, Toggle } from './ui';
+import VideoButton from './VideoButton';
 import { DEFAULT_VIEW, type ViewOptions } from './view';
 
 const GridView3D = dynamic(() => import('./GridView3D'), {
@@ -58,12 +62,14 @@ interface LabProps {
   team?: boolean;
   /** What the lesson asks to reach. */
   mission?: LabMission;
+  /** The code of the algorithms, by id (lib/listing.ts). */
+  listings?: Record<string, Listing>;
 }
 
-export default function Lab({ algorithm, env, team, mission }: LabProps) {
+export default function Lab({ algorithm, env, team, mission, listings }: LabProps) {
   const first = algorithm ?? (team ? 'value_decomposition' : 'q_learning');
   const [engine] = useState(() => new LabEngine(env ?? getAlgorithm(first)?.defaultEnv ?? 'gridworld', [first], 0, mission));
-  const presets = engine.team ? TEAM_PRESETS : ENV_PRESETS;
+  const presets = !engine.team ? ENV_PRESETS : [...TEAM_PRESETS, ...CHASE_PRESETS].filter((p) => fitsChase(engine.main.info, p.config.chase));
   useSyncExternalStore(engine.subscribe, engine.getVersion, engine.getVersion);
   useEffect(() => () => engine.dispose(), [engine]);
 
@@ -88,6 +94,8 @@ export default function Lab({ algorithm, env, team, mission }: LabProps) {
   }, [engine, algorithm]);
 
   const [brush, setBrush] = useState<Tile | null>(null);
+  /** The parameter pointed at, on its slider or in the formula. */
+  const [param, setParam] = useState<string | null>(null);
   const [hover, setHover] = useState<{ pane: number; state: number } | null>(null);
 
   const comparing = engine.panes.length === 2;
@@ -155,13 +163,22 @@ export default function Lab({ algorithm, env, team, mission }: LabProps) {
                   {pane.info.kind === 'planning'
                     ? 'plans with the model'
                     : pane.info.kind === 'team'
-                      ? `${engine.nAgents} agents, each sees ${SIGHT} cells around`
+                      ? engine.chase
+                        ? `${engine.nAgents} agents, and everybody sees everybody`
+                        : `${engine.nAgents} agents, each sees ${SIGHT} cells around`
                       : 'searches' in pane.trainer.agent && pane.trainer.agent.searches
                         ? 'thinks before every move'
                         : 'learns from experience'}
                 </p>
                 {pane.info.params.map((spec) => (
-                  <ParamSlider key={spec.key} spec={spec} value={pane.params[spec.key]} onChange={(v) => engine.setParam(i, spec.key, v)} />
+                  <ParamSlider
+                    key={spec.key}
+                    spec={spec}
+                    value={pane.params[spec.key]}
+                    onChange={(v) => engine.setParam(i, spec.key, v)}
+                    lit={isMain && param === spec.key}
+                    onPoint={isMain ? (on) => setParam(on ? spec.key : null) : undefined}
+                  />
                 ))}
               </div>
             );
@@ -201,13 +218,14 @@ export default function Lab({ algorithm, env, team, mission }: LabProps) {
               seen by
               <Segmented
                 value={String(engine.eyes)}
-                options={Array.from({ length: engine.nAgents }, (_, i) => [String(i), `agent ${i + 1}`] as const)}
+                options={Array.from({ length: engine.nAgents }, (_, i) => [String(i), engine.role(i)] as const)}
                 onChange={(i) => engine.setEyes(Number(i))}
                 icon={<span className="block h-2 w-2 rounded-full" style={{ background: css(TEAM[engine.eyes % TEAM.length]) }} />}
               />
             </div>
           )}
           <span className="ml-auto hidden font-mono text-[11px] text-steel xl:inline">{view.dim === '3d' && 'drag to orbit · Ctrl or ⌘ + scroll to zoom'}</span>
+          <VideoButton engine={engine} root={root} world={presets.find((p) => p.id === engine.worldId)?.label ?? 'a world of my own'} />
           <ShareButton link={() => encode(snapshot(engine, view))} />
         </div>
 
@@ -215,7 +233,7 @@ export default function Lab({ algorithm, env, team, mission }: LabProps) {
           {engine.panes.map((pane, i) => (
             <div key={`${i}-${pane.info.id}-${engine.nAgents}-${engine.world.layout.length}x${engine.world.layout[0].length}`} className="panel overflow-hidden">
               <PaneHud engine={engine} index={i} />
-              <div className="viewport bg-ink" data-live={engine.running || engine.replaying || !!engine.playback}>
+              <div className="viewport bg-ink" data-film data-live={engine.running || engine.replaying || !!engine.playback}>
                 {engine.play && i === engine.panes.length - 1 && <PlayPad engine={engine} name={pane.info.name} accent={accentOf(pane.info.id, false)} />}
                 <View
                   engine={engine}
@@ -233,6 +251,20 @@ export default function Lab({ algorithm, env, team, mission }: LabProps) {
 
         <Transport engine={engine} />
 
+        {explains(engine.main.info.id) && !engine.secret && (
+          <div className="panel p-4">
+            <h3 className="eyebrow mb-4 text-steel">{engine.main.trainer.planning ? `The last ${engine.main.info.unit}, in numbers` : 'The last step, in numbers'}</h3>
+            <StepPanel
+              engine={engine}
+              index={engine.panes.length - 1}
+              listing={listings?.[engine.main.info.id]}
+              param={param}
+              onParam={setParam}
+              cell={hover?.pane === engine.panes.length - 1 ? hover.state : null}
+            />
+          </div>
+        )}
+
         <Analysis engine={engine} />
       </section>
     </div>
@@ -246,8 +278,9 @@ function Analysis({ engine }: { engine: LabEngine }) {
   const last = engine.panes.length - 1;
   const main = engine.panes[last];
   const deep = engine.networks(last).length > 0;
-  const [chosen, setTab] = useState<'run' | 'seeds' | 'sweep' | 'inside'>('run');
-  const tab = chosen === 'inside' && !deep ? 'run' : chosen;
+  const [chosen, setTab] = useState<'run' | 'seeds' | 'sweep' | 'inside' | 'tournament'>('run');
+  const rivals = !!playerOf(engine);
+  const tab = (chosen === 'inside' && !deep) || (chosen === 'tournament' && !rivals) ? 'run' : chosen;
   // A study belongs to the agents it was started for.
   const agents = engine.panes.map((p) => p.info.id).join('+');
   return (
@@ -256,6 +289,7 @@ function Analysis({ engine }: { engine: LabEngine }) {
         value={tab}
         options={[
           ['run', 'This run'],
+          ...(rivals ? ([['tournament', 'Tournament']] as const) : []),
           ['seeds', 'Many seeds'],
           ['sweep', 'Sweep a parameter'],
           ...(deep ? ([['inside', 'Inside the network']] as const) : []),
@@ -264,7 +298,7 @@ function Analysis({ engine }: { engine: LabEngine }) {
       />
       {tab === 'run' ? (
         <Chart
-          title={main.trainer.planning ? 'Greedy-policy return per step (mean of 10 rollouts)' : engine.team ? 'Team return per episode' : 'Return per episode'}
+          title={main.trainer.planning ? 'Greedy-policy return per step (mean of 10 rollouts)' : engine.chase ? 'Return of the hunters per episode' : engine.team ? 'Team return per episode' : 'Return per episode'}
           unit={main.info.unit}
           cursor={engine.rewind === null ? null : engine.countShown(engine.panes.length - 1)}
           series={engine.panes.map((p, i) => ({
@@ -273,6 +307,8 @@ function Analysis({ engine }: { engine: LabEngine }) {
             values: p.trainer.returns,
           }))}
         />
+      ) : tab === 'tournament' ? (
+        <TournamentPanel engine={engine} />
       ) : tab === 'inside' ? (
         <NetworkView engine={engine} index={last} />
       ) : (
@@ -308,10 +344,10 @@ function PaneHud({ engine, index }: { engine: LabEngine; index: number }) {
       {score ? (
         <div className="flex gap-3 font-mono text-xs">
           <span className="text-gold">
-            {score.goal} {engine.team ? `of ${score.n} teams all home` : 'reached the goal'}
+            {score.goal} {engine.chase ? `of ${score.n} times caught` : engine.team ? `of ${score.n} teams all home` : 'reached the goal'}
           </span>
           {engine.world.layout.join('').includes('H') && <span className="text-ice">{score.fell} fell in</span>}
-          {score.finished === score.n && <span className="text-steel">{score.out} ran out of steps</span>}
+          {score.finished === score.n && <span className="text-steel">{score.out} {engine.chase ? 'got away' : 'ran out of steps'}</span>}
           {score.meanReturn !== null && <span className="text-frost/80">mean return {fmt(score.meanReturn)}</span>}
         </div>
       ) : (

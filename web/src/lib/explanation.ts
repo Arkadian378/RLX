@@ -122,6 +122,10 @@ export interface Problem {
   text: string;
 }
 
+/** On the first line of a file: a short text that holds the place until the author writes his own. */
+export const DRAFT = '<!-- draft -->';
+export const isDraft = (raw: string): boolean => raw.trimStart().startsWith(DRAFT);
+
 /** Notes for the author are not part of the text. */
 export const withoutNotes = (raw: string): string => raw.replace(/<!--[\s\S]*?-->/g, '').trim();
 
@@ -134,6 +138,7 @@ export function checkExplanation(lesson: string, raw: string, hasFigure: (name: 
 
   // Blocks first: what is inside them is not Markdown.
   if ((text.match(/^```/gm) ?? []).length % 2) error('A block opened with ``` is never closed.');
+  /** Experiments, inside the text or one click away. */
   let lives = 0;
   const prose = text
     .replace(/^```(\w*)[^\n]*\n([\s\S]*?)^```/gm, (_, kind: string, body: string) => {
@@ -171,11 +176,12 @@ export function checkExplanation(lesson: string, raw: string, hasFigure: (name: 
     const [page, hash] = href.split('#');
     const id = /^\/learn\/(\w+)$/.exec(page)?.[1];
     if (page.startsWith('/learn/') && !LESSONS.some((l) => l.id === id)) error(`There is no lesson ${page}.`);
-    else if (hash && (!page || id || page === '/lab')) for (const w of checkExperiment(id ?? lesson, hash)) error(`Link ${href}: ${w}.`);
+    else if (hash?.includes('=') && !page) lives++;
+    if (hash && (!page || id || page === '/lab')) for (const w of checkExperiment(id ?? lesson, hash)) error(`Link ${href}: ${w}.`);
   }
 
   const titles = [...rest.matchAll(/^## +(.+)$/gm)].map((m) => m[1].trim());
   for (const s of SECTIONS) if (s.required && !titles.includes(s.title)) problems.push({ level: 'hint', text: `The section “${s.title}” is missing.` });
-  if (!lives) problems.push({ level: 'hint', text: 'No live experiment in the text.' });
+  if (!lives) problems.push({ level: 'hint', text: 'No experiment in the text.' });
   return problems;
 }

@@ -76,7 +76,7 @@ export default async function AlgorithmPage({ params }: PageProps<'/learn/[id]'>
   /** The algorithm behind the lab; missing while the lesson is upcoming. */
   const algorithm = ALGORITHMS.find((a) => a.id === id);
   const family = FAMILIES.find((f) => f.id === info.family);
-  const [text, questions, code] = await Promise.all([explanation(id), quizOf(id), listings([id])]);
+  const [written, questions, code] = await Promise.all([explanation(id), quizOf(id), listings([id])]);
   const i = LESSONS.indexOf(info);
   const prev = LESSONS[i - 1];
   const next = LESSONS[i + 1];
@@ -111,12 +111,14 @@ export default async function AlgorithmPage({ params }: PageProps<'/learn/[id]'>
 
       <section id="read" className={`mt-14 grid scroll-mt-32 gap-10 ${sources ? 'lg:grid-cols-[minmax(0,1fr)_260px]' : ''}`}>
         <div>
-          {text ? (
+          {written ? (
             <>
               <p className="mb-6 text-sm text-steel">
-                Explained by <span className="text-frost">{SITE.author}</span>
+                {written.draft ? 'A short draft, to hold the place. The full explanation is by ' : 'Explained by '}
+                <span className="text-frost">{SITE.author}</span>
+                {written.draft && ', and is on its way.'}
               </p>
-              <Markdown source={text} live={(live) => <LiveFigure lesson={id} live={live} />} />
+              <Markdown source={written.text} live={(live) => <LiveFigure lesson={id} live={live} />} />
             </>
           ) : (
             <div className="panel flex items-start gap-4 border-dashed p-6">

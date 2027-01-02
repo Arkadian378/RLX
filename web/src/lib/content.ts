@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { LESSONS } from '@/rl/registry';
-import { checkExplanation, withoutNotes } from './explanation';
+import { checkExplanation, isDraft, withoutNotes } from './explanation';
 import { LISTED, listingOf, type Listing } from './listing';
 import { parseQuiz, type Question } from './quiz';
 
@@ -12,11 +12,12 @@ import { parseQuiz, type Question } from './quiz';
  * notes for the author and are dropped; an empty file means "not written yet".
  * A mistake stops the build and says what it is.
  */
-export async function explanation(id: string): Promise<string | null> {
-  const text = withoutNotes(await readFile(path.join(process.cwd(), 'content', 'algorithms', `${id}.md`), 'utf8').catch(() => ''));
+export async function explanation(id: string): Promise<{ text: string; draft: boolean } | null> {
+  const raw = await readFile(path.join(process.cwd(), 'content', 'algorithms', `${id}.md`), 'utf8').catch(() => '');
+  const text = withoutNotes(raw);
   const errors = checkExplanation(id, text, hasFigure).filter((p) => p.level === 'error');
   if (errors.length) throw new Error(`content/algorithms/${id}.md: ${errors.map((e) => e.text).join(' ')}`);
-  return text || null;
+  return text ? { text, draft: isDraft(raw) } : null;
 }
 
 export const hasFigure = (name: string): boolean => existsSync(path.join(process.cwd(), 'public', 'figures', name));

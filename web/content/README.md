@@ -32,6 +32,8 @@ What works in these files:
 
 Every explanation has the same parts, in this order, so a reader knows where to look: `## The idea`, `## How it works`, `## The formula, piece by piece`, `## Watch it happen`, and if they help `## Where it goes wrong` and `## In short`. The list is `SECTIONS` in `src/lib/explanation.ts`.
 
+A file that starts with `<!-- draft -->` is a short text that holds the place: the page says so. Take the line away when the explanation is the real one.
+
 A mistake (a formula that cannot be read, a figure that is not there, a slider that does not exist) stops the build and says what it is.
 
 The update rule in the box at the top of each page, the one-line summary and the slider hints are in `src/rl/registry.ts`.

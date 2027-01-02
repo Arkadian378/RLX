@@ -26,6 +26,7 @@ export class PolicyEvaluation extends PlanningAgent {
     const Q = this.qFromV(this.V);
     const next = Float64Array.from(Q, (q, s) => q.reduce((sum, v, a) => sum + this.pi[s][a] * v, 0));
     const delta = maxAbsDiff(next, this.V);
+    this.before = this.V;
     this.V = next;
     return delta;
   }
@@ -69,6 +70,7 @@ export class ValueIteration extends PlanningAgent {
     const Q = this.qFromV(this.V);
     const next = Float64Array.from(Q, (q) => Math.max(...q));
     const delta = maxAbsDiff(next, this.V);
+    this.before = this.V;
     this.V = next;
     this.pi = greedyPolicy(Q);
     return delta;

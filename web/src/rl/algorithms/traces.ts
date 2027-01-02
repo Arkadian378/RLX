@@ -38,7 +38,9 @@ export class SarsaLambda extends Sarsa {
     const { state: s, action: a, reward: r, next: s2 } = t;
     const a2 = t.terminated ? null : this.choose(s2);
     const future = a2 === null ? 0 : this.future(s2, a2);
-    this.learn(s, a, r + this.gamma * future - this.Q[s][a]);
+    const delta = r + this.gamma * future - this.Q[s][a];
+    if (this.explain) this.note(s, a, t.terminated ? null : s2, this.numbers(s, a, r, future, delta));
+    this.learn(s, a, delta);
     if (a2 !== null && this.cuts(s2, a2)) this.clear();
   }
 
@@ -66,6 +68,13 @@ export class SarsaLambda extends Sarsa {
       E[si][ai] = 0;
       return false;
     });
+  }
+
+  /** What `learn` is about to do to the pair just taken. Its own trace may be above 1, when they add up. */
+  private numbers(s: number, a: number, reward: number, future: number, delta: number): Record<string, number> {
+    const trace = this.params.replacing >= 0.5 ? 1 : this.E[s][a] + 1;
+    const from = this.Q[s][a];
+    return { reward, future, delta, trace, target: from + delta, to: from + this.alpha * delta * trace, pairs: this.active.length + (this.E[s][a] === 0 ? 1 : 0) };
   }
 
   private clear(): void {

@@ -3,10 +3,8 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import katex from 'katex';
-import { CONTROL_PRESETS } from '@/rl/control';
-import { getPreset } from '@/rl/envs';
-import { MATRIX_PRESETS } from '@/rl/matrix';
-import { LESSONS, getAlgorithm } from '@/rl/registry';
+import { LESSONS } from '@/rl/registry';
+import { checkExperiment } from './explanation';
 import { isRight, parseQuiz, readNumber } from './quiz';
 
 const FOLDER = path.join(process.cwd(), 'content', 'quizzes');
@@ -78,24 +76,6 @@ describe('the quizzes of the course', () => {
   });
 
   it('every experiment uses sliders and worlds that are there', () => {
-    /** What the labs with no sliders in the registry can read. */
-    const own: Record<string, string[]> = { bandits: ['epsilon', 'initial', 'c', 'alpha'], mdp: ['gamma', 'slip', 'step', 'cell', 'sweeps'], td_prediction: ['alpha', 'mc', 'states'], double_q_learning: ['arms'] };
-    for (const { id } of LESSONS) {
-      for (const { link } of load(id)) {
-        if (!link) continue;
-        const info = getAlgorithm(id)!;
-        for (const [key, value] of new URLSearchParams(link.hash)) {
-          const where = `${id}: ${key}=${value}`;
-          if (key === 'w') assert.ok(getPreset(value) ?? CONTROL_PRESETS.find((p) => p.id === value) ?? MATRIX_PRESETS.find((p) => p.id === value), where);
-          else if (key === 'vs') assert.ok(getAlgorithm(value), where);
-          else if (['train', 'seed', 'show', 'view', 'average'].includes(key) || own[id]?.includes(key)) continue;
-          else {
-            const params = key.startsWith('vs.') ? getAlgorithm(new URLSearchParams(link.hash).get('vs')!)!.params : info.params;
-            const spec = params.find((p) => p.key === key.replace('vs.', ''));
-            assert.ok(spec && Number(value) >= spec.min && Number(value) <= spec.max, where);
-          }
-        }
-      }
-    }
+    for (const { id } of LESSONS) for (const { link } of load(id)) if (link) assert.deepEqual(checkExperiment(id, link.hash), [], `${id}: ${link.hash}`);
   });
 });

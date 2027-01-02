@@ -123,7 +123,30 @@ export const TEAM_PRESETS: EnvPreset[] = [
   },
 ];
 
-export const getPreset = (id: string) => [...ENV_PRESETS, ...TEAM_PRESETS].find((p) => p.id === id);
+/** Hunters and a prey (see chase.ts): the last S is the prey, which really starts anywhere far enough. */
+const chaseRewards = { step: -0.05, goal: 1 };
+export const CHASE_PRESETS: EnvPreset[] = [
+  {
+    id: 'courtyard',
+    label: 'Courtyard',
+    description: 'Two hunters, one prey, and a pillar to run around. The hunters pay 0.05 per step and get 1 for the catch; the prey gets the opposite.',
+    config: { name: 'Courtyard', layout: ['S...S', '.....', '..#..', '.....', '..S..'], rewards: chaseRewards, maxSteps: 40, chase: true },
+  },
+  {
+    id: 'ruins',
+    label: 'Ruins',
+    description: 'More walls, more corners: places to hide, and places to be trapped in.',
+    config: { name: 'Ruins', layout: ['S....S', '.##.#.', '......', '.#.##.', '......', '..S...'], rewards: chaseRewards, maxSteps: 50, chase: true },
+  },
+  {
+    id: 'duel',
+    label: 'One hunter',
+    description: 'The same courtyard with one hunter, as fast as the prey. Can it ever win?',
+    config: { name: 'One hunter', layout: ['S....', '.....', '..#..', '.....', '..S..'], rewards: chaseRewards, maxSteps: 40, chase: true },
+  },
+];
+
+export const getPreset = (id: string) => [...ENV_PRESETS, ...TEAM_PRESETS, ...CHASE_PRESETS].find((p) => p.id === id);
 
 export function makeEnv(id: string, seed?: number): GridEnv {
   const preset = getPreset(id);

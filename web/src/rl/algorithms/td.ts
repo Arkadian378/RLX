@@ -27,6 +27,7 @@ export class QLearning extends TabularAgent {
   update(s: number, a: number, r: number, s2: number, terminated: boolean): void {
     const future = terminated ? 0 : Math.max(...this.Q[s2]);
     const target = r + this.gamma * future;
+    this.note(s, a, terminated ? null : s2, { reward: r, future, target });
     this.Q[s][a] += this.alpha * (target - this.Q[s][a]);
   }
 }
@@ -55,10 +56,9 @@ export class Sarsa extends TabularAgent {
 
   observe(t: Transition): void {
     const { state: s, action: a, reward: r, next: s2 } = t;
-    let target = r;
-    if (!t.terminated) {
-      target += this.gamma * this.Q[s2][this.choose(s2)];
-    }
+    const future = t.terminated ? 0 : this.Q[s2][this.choose(s2)];
+    const target = r + this.gamma * future;
+    this.note(s, a, t.terminated ? null : s2, { reward: r, future, target });
     this.Q[s][a] += this.alpha * (target - this.Q[s][a]);
   }
 
@@ -79,6 +79,7 @@ export class ExpectedSarsa extends TabularAgent {
       for (let b = 0; b < this.nActions; b++) future += probs[b] * this.Q[s2][b];
     }
     const target = r + this.gamma * future;
+    this.note(s, a, t.terminated ? null : s2, { reward: r, future, target });
     this.Q[s][a] += this.alpha * (target - this.Q[s][a]);
   }
 }
@@ -105,7 +106,9 @@ export class DoubleQLearning extends TabularAgent {
     const coin = this.rng.int(2);
     const [learner, judge] = [this.tables[coin], this.tables[1 - coin]];
     const best = argmaxRandom(learner[s2], this.rng);
-    const target = r + (terminated ? 0 : this.gamma * judge[s2][best]);
+    const future = terminated ? 0 : judge[s2][best];
+    const target = r + this.gamma * future;
+    this.note(s, a, terminated ? null : s2, { reward: r, future, target, from: learner[s][a], coin });
     learner[s][a] += this.alpha * (target - learner[s][a]);
     this.Q[s][a] = (learner[s][a] + judge[s][a]) / 2;
   }

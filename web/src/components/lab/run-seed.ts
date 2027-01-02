@@ -8,7 +8,8 @@ import type { Params } from '@/rl/agent';
 import { ControlTrainer, makeControl } from '@/rl/control';
 import { GridEnv } from '@/rl/grid';
 import { getAlgorithm, makeAgent, makeControlAgent, makeTeamAgent } from '@/rl/registry';
-import { TeamEnv, TeamTrainer } from '@/rl/team';
+import { makeTeamEnv } from '@/rl/chase';
+import { TeamTrainer } from '@/rl/team';
 import { Trainer, type TrainLoop } from '@/rl/trainer';
 import type { WorldConfig } from './engine';
 
@@ -40,8 +41,8 @@ export function runSeed({ group, algo, params, world, episodes, seed }: Job): Re
     const env = makeControl(world, seed, info?.control?.continuous);
     trainer = new ControlTrainer(env, makeControlAgent(algo, env, params, seed));
   } else if (info?.kind === 'team') {
-    const { layout, rewards, maxSteps } = world;
-    const env = new TeamEnv({ layout, rewards, maxSteps });
+    const { layout, rewards, maxSteps, chase } = world;
+    const env = makeTeamEnv({ layout, rewards, maxSteps, chase }, seed);
     trainer = new TeamTrainer(env, makeTeamAgent(algo, env, params, seed));
   } else {
     const env = new GridEnv(world, seed);

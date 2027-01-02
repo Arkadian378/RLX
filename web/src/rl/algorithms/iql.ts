@@ -32,14 +32,19 @@ export class IndependentQLearning extends TeamAgent {
     return argmaxRandom(this.Q(i, obs), this.rng);
   }
 
-  observe({ now, actions, rewards, next }: TeamTransition): void {
+  observe({ now, actions, rewards, next, terminated }: TeamTransition): void {
     const { alpha, gamma } = this.params;
     for (let i = 0; i < this.nAgents; i++) {
-      if (now.home[i]) continue; // its own episode is already over
-      const future = next.home[i] ? 0 : Math.max(...this.Q(i, next.obs[i]));
+      if (now.home[i] || !this.learns(i)) continue; // its own episode is already over
+      const future = next.home[i] || terminated ? 0 : Math.max(...this.Q(i, next.obs[i]));
       const q = this.Q(i, now.obs[i]);
       q[actions[i]] += alpha * (rewards[i] + gamma * future - q[actions[i]]);
     }
+  }
+
+  /** Everybody does, here. */
+  protected learns(_i: number): boolean {
+    return true;
   }
 
   qOf(i: number, obs: Features): Float64Array {

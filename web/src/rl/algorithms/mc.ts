@@ -33,7 +33,9 @@ export class MonteCarloControl extends TabularAgent {
     for (let i = this.episode.length - 1; i >= 0; i--) {
       const { state: s, action: a, reward: r } = this.episode[i];
       G = this.gamma * G + r;
-      if (first.get(s * this.nActions + a) === i) this.Q[s][a] += this.alpha * (G - this.Q[s][a]);
+      if (first.get(s * this.nActions + a) !== i) continue;
+      this.note(s, a, null, { target: G }, this.episode.slice(i).map((t) => t.reward));
+      this.Q[s][a] += this.alpha * (G - this.Q[s][a]);
     }
     this.episode = [];
   }

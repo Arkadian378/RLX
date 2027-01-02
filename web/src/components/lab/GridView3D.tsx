@@ -37,7 +37,8 @@ export default function GridView3D(props: Props) {
         frameloop="demand"
         dpr={[1, 2]}
         camera={{ position: [0, span * 1.05, span * 0.95], fov: FOV, near: 0.1, far: 200 }}
-        gl={{ antialias: true, powerPreference: 'high-performance' }}
+        // The drawing is kept after each frame, or a video would only see black.
+        gl={{ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true }}
         onPointerLeave={() => props.onHover(null)}
       >
         <color attach="background" args={[GROUND]} />
@@ -114,6 +115,7 @@ function World({ engine, index, options, accent, brush, onHover }: Props) {
   const tops = useRef<THREE.InstancedMesh>(null);
   const arrows = useRef<THREE.InstancedMesh>(null);
   const orbs = useRef<THREE.InstancedMesh>(null);
+  const spot = useRef<THREE.Mesh>(null);
   // Current tile heights: they glide toward their targets instead of jumping.
   const heightsRef = useRef<Float32Array | null>(null);
   const optionsRef = useRef({ options, accent, brush });
@@ -255,6 +257,16 @@ function World({ engine, index, options, accent, brush, onHover }: Props) {
     orbs.current.instanceMatrix.needsUpdate = true;
     if (orbs.current.instanceColor) orbs.current.instanceColor.needsUpdate = true;
 
+    // The cell that the formula is speaking of.
+    if (spot.current) {
+      const s = engine.spot;
+      spot.current.visible = s !== null && s < nStates;
+      if (s !== null && s < nStates) {
+        const [x, z] = pos(...env.toCell(s));
+        spot.current.position.set(x, heights[s] + 0.03, z);
+      }
+    }
+
     // Trail of the last episode, just above the tiles.
     const paths = crowd || bare || !options.trail ? [] : engine.trails(index);
     trails.forEach((trail, k) => {
@@ -311,6 +323,10 @@ function World({ engine, index, options, accent, brush, onHover }: Props) {
         <sphereGeometry args={[1, 20, 14]} />
         <meshBasicMaterial toneMapped={false} />
       </instancedMesh>
+      <mesh ref={spot} visible={false} rotation={[-Math.PI / 2, 0, Math.PI / 4]} raycast={() => null}>
+        <ringGeometry args={[0.52, 0.68, 4, 1]} />
+        <meshBasicMaterial color={light(C.blush, 1.3)} toneMapped={false} />
+      </mesh>
       {trails.map((trail, i) => (
         <primitive key={i} object={trail} />
       ))}

@@ -59,13 +59,20 @@ export class TeamEnv {
     const grid = new GridEnv(config);
     this.grid = grid;
     this.starts = grid.starts;
-    this.homes = [...Array(grid.nStates).keys()].filter((s) => grid.tile(s) === 'G');
+    this.homes = this.findHomes();
     this.nAgents = this.starts.length;
-    if (this.nAgents < 2 || this.homes.length !== this.nAgents) throw new Error('A team needs at least two starts, and one goal for each.');
+    this.check();
     this.maxSteps = grid.maxSteps ?? 100;
     this.stateSize = this.nAgents * (grid.rows + grid.cols + 1);
     this.obsSize = grid.rows + grid.cols + (this.nAgents - 1) * VIEW * VIEW;
     this.reset();
+  }
+
+  protected findHomes(): number[] {
+    return [...Array(this.grid.nStates).keys()].filter((s) => this.grid.tile(s) === 'G');
+  }
+  protected check(): void {
+    if (this.nAgents < 2 || this.homes.length !== this.nAgents) throw new Error('A team needs at least two starts, and one goal for each.');
   }
 
   clone(): TeamEnv {
@@ -81,20 +88,47 @@ export class TeamEnv {
     return cells[i] === this.homes[i];
   }
 
+  /** Whether agent i got what it wanted from the episode. */
+  arrived(i: number): boolean {
+    return this.isHome(i);
+  }
+
+  /** The reward of the team. */
+  teamReward(rewards: readonly number[]): number {
+    return sum(rewards);
+  }
+
   /** Everybody moves at the same time. */
   step(actions: readonly number[]): TeamStep {
-    const { cells, grid } = this;
-    const { step, goal } = grid.rewards;
-    const wasHome = cells.map((_, i) => this.isHome(i));
-    const next = cells.map((s, i) => (wasHome[i] ? s : this.ahead(s, actions[i])));
+    const { step, goal } = this.grid.rewards;
+    const wasHome = this.cells.map((_, i) => this.isHome(i));
+    const next = this.move(actions);
+    this.cells = next;
+    this.t++;
+    const rewards = next.map((_, i) => (wasHome[i] ? 0 : this.isHome(i) ? goal : step));
+    const terminated = next.every((_, i) => this.isHome(i));
+    return { rewards, terminated, truncated: !terminated && this.t >= this.maxSteps };
+  }
+
+  /** Whether agent j is in the way of the others when it goes to `to`. */
+  protected blocks(j: number, to: number): boolean {
+    return !this.isHome(j) && to !== this.homes[j];
+  }
+  protected canBeBlocked(_i: number): boolean {
+    return true;
+  }
+
+  /** Where everybody ends up, if they all move now. */
+  protected move(actions: readonly number[]): number[] {
+    const { cells } = this;
+    const next = cells.map((s, i) => (this.isHome(i) ? s : this.ahead(s, actions[i])));
 
     // Undo every move that ends in a taken cell or swaps two agents, until nothing is left to undo:
     // sending one agent back can block the one behind it.
-    const blocks = (j: number) => !wasHome[j] && next[j] !== this.homes[j];
     for (let again = true; again; ) {
       again = false;
       const back = cells.map(
-        (s, i) => next[i] !== s && cells.some((sj, j) => j !== i && blocks(j) && (next[j] === next[i] || (next[j] === s && sj === next[i]))),
+        (s, i) => next[i] !== s && this.canBeBlocked(i) && cells.some((sj, j) => j !== i && this.blocks(j, next[j]) && (next[j] === next[i] || (next[j] === s && sj === next[i]))),
       );
       back.forEach((b, i) => {
         if (b) {
@@ -104,11 +138,7 @@ export class TeamEnv {
       });
     }
 
-    this.cells = next;
-    this.t++;
-    const rewards = next.map((_, i) => (wasHome[i] ? 0 : this.isHome(i) ? goal : step));
-    const terminated = next.every((_, i) => this.isHome(i));
-    return { rewards, terminated, truncated: !terminated && this.t >= this.maxSteps };
+    return next;
   }
 
   /** The cell an agent would reach if it were alone. */
@@ -269,7 +299,7 @@ export class TeamTrainer extends TrainLoop {
     this.view = look(env);
     agent.observe({ now, actions, rewards, next: this.view, terminated, truncated });
     env.cells.forEach((s, i) => this.current[i].push(s));
-    this.episodeReturn += sum(rewards);
+    this.episodeReturn += env.teamReward(rewards);
     this.totalSteps++;
     if (!terminated && !truncated) return false;
 
@@ -289,9 +319,9 @@ export class TeamTrainer extends TrainLoop {
     let ret = 0;
     for (;;) {
       const { rewards, terminated, truncated } = env.step(this.agent.act(look(env), greedy));
-      ret += sum(rewards);
+      ret += env.teamReward(rewards);
       env.cells.forEach((s, i) => paths[i].push(s));
-      if (terminated || truncated) return paths.map((states, i) => ({ states, ret, terminated: env.isHome(i) }));
+      if (terminated || truncated) return paths.map((states, i) => ({ states, ret, terminated: env.arrived(i) }));
     }
   }
 }

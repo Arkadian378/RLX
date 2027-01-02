@@ -57,10 +57,11 @@ export class NStepSarsa extends TabularAgent {
       discount *= this.gamma;
     }
     const last = this.buffer[this.buffer.length - 1];
-    if (!last.terminated && this.nextAction !== null) {
-      G += discount * this.Q[last.next][this.nextAction]; // bootstrap from (S_n, A_n)
-    }
-    const { state: s, action: a } = this.buffer.shift()!;
+    const future = last.terminated || this.nextAction === null ? 0 : this.Q[last.next][this.nextAction];
+    G += discount * future; // bootstrap from (S_n, A_n)
+    const { state: s, action: a } = this.buffer[0];
+    this.note(s, a, last.terminated ? null : last.next, { future, target: G }, this.buffer.map((t) => t.reward));
+    this.buffer.shift();
     this.Q[s][a] += this.alpha * (G - this.Q[s][a]);
   }
 }

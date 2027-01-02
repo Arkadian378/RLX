@@ -16,7 +16,7 @@ import { C, light, valueScale } from './colors';
 import { SIDE, type ControlEngine } from './control-engine';
 import { LIT, LOOKS, finish } from './figures';
 
-const FOV = 34;
+export const FOV = 34;
 /** Points of the trail behind every body. */
 const TRAIL = 70;
 const FAR = 9999;
@@ -46,7 +46,7 @@ export function Landscape({ engine }: { engine: ControlEngine }) {
 export function Scene({ children }: { children: React.ReactNode }) {
   return (
     <Needs3D>
-      <Canvas frameloop="demand" dpr={[1, 2]} camera={{ position: [0, 3, 9], fov: FOV, near: 0.1, far: 200 }} gl={{ antialias: true }}>
+      <Canvas frameloop="demand" dpr={[1, 2]} camera={{ position: [0, 3, 9], fov: FOV, near: 0.1, far: 200 }} gl={{ antialias: true, preserveDrawingBuffer: true }}>
         <color attach="background" args={[GROUND]} />
         <fog attach="fog" args={[GROUND, 14, 40]} />
         <ambientLight intensity={0.9} />

@@ -19,20 +19,23 @@ npm install
 npm run dev        # http://localhost:3000
 ```
 
-- **Learn** (`/learn`): a journey from bandits to multi-agent RL, 32 lessons in the order of Sutton & Barto. Each lesson has:
-  - its update rule, and an explanation written in `web/content/algorithms/<id>.md`;
+- **Learn** (`/learn`): a journey from bandits to multi-agent RL, 35 lessons in the order of Sutton & Barto. Each lesson has:
+  - its update rule, and an explanation written in `web/content/algorithms/<id>.md`, which can have experiments running inside the text;
   - a lab running on the page, with a mission: something to reach by training the agent, checked by the lab itself;
   - a quiz, written in `web/content/quizzes/<id>.md`. Some questions come with an experiment that shows the answer.
 - **Progress**: a lesson is complete with its mission and its quiz. The site remembers where you are, in your browser only: no accounts, no server.
 - **Review** (`/review`): the questions you have answered come back after longer and longer pauses.
-- **Lab** (`/lab`): any algorithm, in three kinds of world: grids, teams on a grid, and continuous worlds (Mountain Car, CartPole, Pendulum, Acrobot, a rocket to land). You can:
+- **Lab** (`/lab`): any algorithm, in three kinds of world: grids, many agents on a grid (teams, and hunters against a prey), and continuous worlds (Mountain Car, CartPole, Pendulum, Acrobot, a rocket to land). You can:
   - draw your own grid, even while the agent is learning on it;
   - compare two agents side by side;
   - watch the greedy policy, or send many agents at once;
   - play the world yourself, or challenge the agent;
   - go back in time over the whole training;
   - run many seeds, or sweep a parameter, on every core of the computer;
+  - read the last update with its real numbers, next to the line of code that made it (tabular methods);
   - look inside the networks while they learn;
+  - make old and new versions of two rivals play a tournament (self-play);
+  - download a video of the training, made in the browser;
   - share the whole experiment as a link.
 - **Every hyperparameter is a slider.** It acts on the next update, so you can change γ, α or ε in the middle of training.
 

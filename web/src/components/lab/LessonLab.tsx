@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import MissionCard from '@/components/journey/MissionCard';
+import type { Listing } from '@/lib/listing';
 import { MISSIONS, inLab } from '@/lib/missions';
 import { CONTROL_PRESETS } from '@/rl/control';
 import { getAlgorithm } from '@/rl/registry';
@@ -17,10 +18,14 @@ const BanditLab = dynamic(() => import('./BanditLab'), { loading });
 const BellmanLab = dynamic(() => import('./BellmanLab'), { loading });
 const PredictionLab = dynamic(() => import('./PredictionLab'), { loading });
 const BiasLab = dynamic(() => import('./BiasLab'), { loading });
+const SamplingLab = dynamic(() => import('./SamplingLab'), { loading });
+const TriadLab = dynamic(() => import('./TriadLab'), { loading });
 const MatrixLab = dynamic(() => import('./MatrixLab'), { loading });
 
 type Place = 'own' | 'grid' | 'control';
-const LABELS: Record<Place, string> = { own: 'The bias', grid: 'On a grid', control: 'Continuous worlds' };
+/** What the lab of its own is about, where there is also a grid. */
+const OWN: Record<string, string> = { double_q_learning: 'The bias', off_policy_mc: 'The two estimates' };
+const LABELS: Record<Place, string> = { own: 'Its own lab', grid: 'On a grid', control: 'Continuous worlds' };
 
 /** Where a lesson can be tried, first the place of its mission. */
 function placesOf(id: string): Place[] {
@@ -34,7 +39,7 @@ function placesOf(id: string): Place[] {
   return [home, ...places.filter((p) => p !== home)];
 }
 
-export default function LessonLab({ algorithm }: { algorithm: string }) {
+export default function LessonLab({ algorithm, listings }: { algorithm: string; listings?: Record<string, Listing> }) {
   const [places] = useState(() => placesOf(algorithm));
   const [place, setPlace] = useState(places[0]);
   const mission = MISSIONS[algorithm];
@@ -55,13 +60,13 @@ export default function LessonLab({ algorithm }: { algorithm: string }) {
 
   return (
     <div className="space-y-5">
-      {places.length > 1 && <Segmented value={place} options={places.map((p) => [p, LABELS[p]] as const)} onChange={setPlace} />}
+      {places.length > 1 && <Segmented value={place} options={places.map((p) => [p, (p === 'own' && OWN[algorithm]) || LABELS[p]] as const)} onChange={setPlace} />}
       {place === 'own' ? (
         <OwnLab algorithm={algorithm} />
       ) : place === 'control' ? (
         <ControlLab algorithm={algorithm} mission={inLab(mission) && place === places[0] ? mission : undefined} />
       ) : (
-        <Lab algorithm={algorithm} env={inLab(mission) && place === places[0] ? mission.world : undefined} mission={inLab(mission) && place === places[0] ? mission : undefined} />
+        <Lab algorithm={algorithm} listings={listings} env={inLab(mission) && place === places[0] ? mission.world : undefined} mission={inLab(mission) && place === places[0] ? mission : undefined} />
       )}
     </div>
   );
@@ -71,6 +76,8 @@ export default function LessonLab({ algorithm }: { algorithm: string }) {
 function OwnLab({ algorithm }: { algorithm: string }) {
   const [reached, setReached] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  /** For the missions in two parts: what has been seen so far. */
+  const [seen, setSeen] = useState({ explosion: false, calm: false });
   const reach = (yes: boolean) => yes && setReached(true);
   const { text, hint } = MISSIONS[algorithm];
   return (
@@ -102,6 +109,25 @@ function OwnLab({ algorithm }: { algorithm: string }) {
           }}
         />
       )}
+      {algorithm === 'off_policy_mc' && (
+        <SamplingLab
+          onError={(off) => {
+            setNote(`the ordinary estimate, off by ${off.toFixed(3)}`);
+            reach(off < CLOSE);
+          }}
+        />
+      )}
+      {algorithm === 'deadly_triad' && (
+        <TriadLab
+          onOutcome={({ explosion, calm }) => {
+            const now = { explosion: seen.explosion || explosion, calm: seen.calm || calm };
+            if (now.explosion === seen.explosion && now.calm === seen.calm) return;
+            setSeen(now);
+            setNote(now.explosion && now.calm ? 'seen both' : now.explosion ? 'it exploded: now take one away' : 'calm with two: now with all three');
+            reach(now.explosion && now.calm);
+          }}
+        />
+      )}
       {algorithm === 'double_q_learning' && <BiasLab onFooled={() => setReached(true)} />}
       {algorithm === 'vdn_vs_qmix' && <MatrixLab onOutcome={([vdn, qmix], best) => reach(qmix === best && vdn < best)} />}
     </>
@@ -112,3 +138,4 @@ function OwnLab({ algorithm }: { algorithm: string }) {
 const BEST_ARM = 90;
 const RIGHT = 3;
 const SMALL_ERROR = 0.04;
+const CLOSE = 0.1;

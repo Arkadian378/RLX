@@ -43,11 +43,26 @@ export interface NetworkInfo {
   see?: (state: number) => Input;
 }
 
+/** One update, with the numbers that went into it: for who follows the training step by step. */
+export interface Update {
+  state: number;
+  action: number;
+  /** Where the agent arrived; null when the episode ended there. */
+  next: number | null;
+  /** The value before and after, the target, and whatever else the rule has, by name. */
+  n: Record<string, number>;
+  /** The rewards summed in the target, for the methods that wait for more than one. */
+  rewards?: number[];
+}
+
 export abstract class Agent {
   readonly nStates: number;
   readonly nActions: number;
   params: Params;
   rng: Rng;
+  /** Somebody is looking at every step: keep the numbers of the next update. */
+  explain = false;
+  lastUpdate: Update | null = null;
 
   constructor(nStates: number, nActions: number, params: Params, seed?: number) {
     this.nStates = nStates;
@@ -125,6 +140,17 @@ export class TabularAgent extends Agent {
     return this.params.epsilon;
   }
 
+  /**
+   * Keep the numbers of an update that is about to happen, only the first of a step.
+   * It changes nothing of what the agent learns.
+   */
+  protected note(state: number, action: number, next: number | null, n: Record<string, number>, rewards?: number[]): void {
+    if (!this.explain || this.lastUpdate) return;
+    const { alpha, gamma } = this;
+    const from = n.from ?? this.Q[state][action];
+    this.lastUpdate = { state, action, next, rewards, n: { alpha, gamma, from, error: n.target - from, to: from + alpha * (n.target - from), ...n } };
+  }
+
   /** argmax_a Q(s, a), ties broken at random: all zeros at the start must not mean "always up". */
   greedyAction(state: number): number {
     return argmaxRandom(this.Q[state], this.rng);
@@ -161,12 +187,14 @@ export class TabularAgent extends Agent {
 export abstract class PlanningAgent extends Agent {
   readonly env: GridEnv;
   V: Float64Array;
+  /** The values the last sweep started from. */
+  before: Float64Array;
   pi: Float64Array[];
 
   constructor(env: GridEnv, params: Params, seed?: number) {
     super(env.nStates, env.nActions, params, seed);
     this.env = env;
-    this.V = new Float64Array(env.nStates);
+    this.V = this.before = new Float64Array(env.nStates);
     this.pi = Array.from({ length: env.nStates }, () => new Float64Array(env.nActions).fill(1 / env.nActions));
   }
 

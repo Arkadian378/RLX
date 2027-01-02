@@ -3,13 +3,15 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { runTestbed, BanditTestbed, UCB } from '@/rl/algorithms/bandits';
 import { runBias } from '@/rl/algorithms/maximization';
+import { PROBLEMS, samplingError } from '@/rl/algorithms/off_policy';
 import { averageError } from '@/rl/algorithms/prediction';
 import type { Params } from '@/rl/agent';
 import { CONTROL_PRESETS, ControlTrainer, makeControl } from '@/rl/control';
-import { TEAM_PRESETS, makeEnv } from '@/rl/envs';
+import { makeTeamEnv } from '@/rl/chase';
+import { CHASE_PRESETS, TEAM_PRESETS, makeEnv } from '@/rl/envs';
 import { Milestone } from '@/rl/milestone';
 import { ALGORITHMS, LESSONS, controlParams, defaultParams, getAlgorithm, makeAgent, makeControlAgent, makeTeamAgent } from '@/rl/registry';
-import { TeamEnv, TeamTrainer } from '@/rl/team';
+import { TeamTrainer } from '@/rl/team';
 import { Trainer, type TrainLoop } from '@/rl/trainer';
 import { MISSIONS, inLab } from './missions';
 
@@ -34,10 +36,9 @@ function trainerOf(id: string, world: string, changed: Params, seed: number): [T
     return [new ControlTrainer(env, makeControlAgent(id, env, params, seed)), params];
   }
   const params = { ...defaultParams(info), ...changed };
-  const team = TEAM_PRESETS.find((p) => p.id === world);
+  const team = [...TEAM_PRESETS, ...CHASE_PRESETS].find((p) => p.id === world);
   if (team) {
-    const { layout, rewards, maxSteps } = team.config;
-    const env = new TeamEnv({ layout, rewards: rewards as { step: number; goal: number }, maxSteps: maxSteps! });
+    const env = makeTeamEnv(team.config, seed);
     return [new TeamTrainer(env, makeTeamAgent(id, env, params, seed)), params];
   }
   const env = makeEnv(world, seed);
@@ -94,6 +95,10 @@ describe('missions of the other labs', () => {
   it('TD(0): a smaller step goes under 0.04, the one at the start does not', () => {
     const end = (alpha: number) => averageError('td', alpha, 5, 100, 100)[100];
     assert.ok(end(0.04) < 0.04 && end(0.1) > 0.04);
+  });
+  it('off-policy: a behaviour closer to the target goes under 0.1, the one at the start does not', () => {
+    const off = (b: number) => samplingError(PROBLEMS[0], b, 1000, 100).ordinary[999];
+    assert.ok(off(0.9) < 0.1 && off(0.5) > 0.1);
   });
   it('the bias: more actions fool Q-learning and not its double', () => {
     const left = (double: boolean, arms: number) => runBias(double, { alpha: 0.1, epsilon: 0.1, arms }, 300, 600).wentLeft.slice(-50).reduce((a, b) => a + b, 0) / 50;

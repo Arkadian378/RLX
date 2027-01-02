@@ -66,6 +66,9 @@ export abstract class Player<P extends BasePane = BasePane> {
   /** Episodes each pane has to reach before training stops by itself ("+100 episodes"). */
   private target: number[] | null = null;
 
+  /** Somebody can follow the next steps one by one, or they are too fast for that. */
+  protected follow(_closely: boolean): void {}
+
   /** The visitor in the agent's place, alone or against it. */
   abstract play: { rival: unknown } | null;
   abstract startPlay(versus?: boolean): void;
@@ -188,6 +191,7 @@ export abstract class Player<P extends BasePane = BasePane> {
   stepOnce() {
     this.pause();
     this.live();
+    this.follow(true);
     for (const p of this.panes) p.trainer.step();
     this.notify();
   }
@@ -196,6 +200,7 @@ export abstract class Player<P extends BasePane = BasePane> {
   episodeOnce() {
     this.pause();
     this.live();
+    this.follow(true);
     for (const p of this.panes) p.trainer.runEpisodes(1);
     this.notify();
   }
@@ -231,6 +236,7 @@ export abstract class Player<P extends BasePane = BasePane> {
     const { target } = this;
     const planning = this.panes.some((p) => p.trainer.planning);
     const rate = target ? Infinity : planning ? SPEEDS[this.speed].planning : SPEEDS[this.speed].online;
+    this.follow(!target && SPEEDS[this.speed].online <= 60);
     if (rate === Infinity) {
       // Max speed: share a fixed budget of the frame between the panes.
       const budget = target ? FAST_FRAME_MS : FRAME_MS;
@@ -288,7 +294,8 @@ export abstract class Player<P extends BasePane = BasePane> {
 
   private advanceReplay(now: number) {
     const last = this.frames.length - 1;
-    const at = Math.floor(((now - this.replayStart!) / REPLAY_MS) * last);
+    // The clock of a frame can be a little behind: the first one may come before the start.
+    const at = Math.max(0, Math.floor(((now - this.replayStart!) / REPLAY_MS) * last));
     if (at >= last) this.live();
     else this.rewind = at;
   }

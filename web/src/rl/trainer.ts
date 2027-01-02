@@ -133,6 +133,7 @@ export class Trainer extends TrainLoop {
       this.episodeReturn = 0;
       this.inEpisode = true;
     }
+    agent.lastUpdate = null;
     const action = agent.act(this.state);
     const res = env.step(action);
     agent.observe({

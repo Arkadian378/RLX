@@ -110,7 +110,7 @@ export default async function AlgorithmPage({ params }: PageProps<'/learn/[id]'>
       </header>
 
       <section id="read" className={`mt-14 grid scroll-mt-32 gap-10 ${sources ? 'lg:grid-cols-[minmax(0,1fr)_260px]' : ''}`}>
-        <div>
+        <div className="min-w-0">
           {written ? (
             <>
               <p className="mb-6 text-sm text-steel">

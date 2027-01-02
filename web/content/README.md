@@ -18,10 +18,40 @@ What works in these files:
   $$
   ```
 
-- Lists, links, `code`, code blocks and quotes.
+- Lists, links, `code`, code blocks, quotes and tables (`| a | b |`).
+- Footnotes: `a word[^1]`, and further down `[^1]: The note.`
+- Figures: put the file in `web/public/figures/` and write `![The caption](/figures/name.png)` on a line of its own.
+- Boxes, from the first line of a quote: `IDEA` (Intuition), `MISTAKE` (Common mistake), `BOOK` (In the book), `NOTE`.
+
+  ```markdown
+  > [!MISTAKE]
+  > The text of the box.
+  ```
+
 - `<!-- comments -->` for notes: they are never shown.
 
+Every explanation has the same parts, in this order, so a reader knows where to look: `## The idea`, `## How it works`, `## The formula, piece by piece`, `## Watch it happen`, and if they help `## Where it goes wrong` and `## In short`. The list is `SECTIONS` in `src/lib/explanation.ts`.
+
+A mistake (a formula that cannot be read, a figure that is not there, a slider that does not exist) stops the build and says what it is.
+
 The update rule in the box at the top of each page, the one-line summary and the slider hints are in `src/rl/registry.ts`.
+
+## An experiment inside the text
+
+A block `lab` is a small lab in the middle of the page. It trains when it comes into view.
+
+````markdown
+```lab
+w=cliffwalking&vs=sarsa&train=200
+sliders: epsilon, alpha
+chart: yes
+caption: Who walks along the edge, and why?
+```
+````
+
+- The first line is an experiment, as in the links below. With `a=` it can use another algorithm than the one of the lesson, and the lessons with only a lab of their own need it.
+- `sliders` are the ones the reader can move. `chart` draws the returns. `caption` can have maths. All three are optional.
+- It is flat unless the first line has `view=3d`. Two or three 3D ones are the most a page can hold.
 
 ## Linking to an experiment
 
@@ -41,6 +71,8 @@ The easiest way to write one: set the lab up as you want it, press **Share** and
 | `seed`, `train` | the seed, and how many episodes to train on arrival |
 | `view=2d`, `show=q` | the view |
 
+The chases (`courtyard`, `ruins`, `duel`) are only for `self_play` and `independent_learners`.
+
 Some lessons have a lab of their own, with its own keys:
 
 | Lesson | Keys |
@@ -49,6 +81,8 @@ Some lessons have a lab of their own, with its own keys:
 | `mdp` | `gamma`, `slip`, `step`, `cell` (the selected square), `sweeps` |
 | `td_prediction` | `alpha` (TD), `mc` (Monte Carlo), `states`, `seed`, `train` |
 | `double_q_learning` | `arms`, `alpha`, `epsilon`, `seed`; with a `w` it opens the grid |
+| `off_policy_mc` | `b` (the behaviour), `blackjack=1`, `seed`, `train`; with a `w` it opens the grid |
+| `deadly_triad` | `table=1`, `returns=1`, `onpolicy=1` (take an ingredient away), `tdc=1`, `gamma`, `alpha`, `beta`, `seed`, `train` (steps) |
 | `vdn_vs_qmix` | `w` (`two_step`, `additive`, `climb`), the sliders, `seed`, `train` |
 
 ## Quizzes
